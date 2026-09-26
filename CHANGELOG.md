@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- Windows npm packages are now named `whagons-cli-windows-<arch>` (npm refused
+  the `win32` names); the launcher, installer and self-update follow.
+- Browser login keeps the organization's readable name (`tenantDomain`) and
+  shows it in `whoami` and `auth list`.
+- `docs search` returns one row per page with clean snippets.
+- JSON output keeps `<`, `>` and `&` readable.
+
 ## 0.1.0
 
 First release, for the Gonvex v2 staging stack.
