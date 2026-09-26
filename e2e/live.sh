@@ -25,13 +25,20 @@ W=${W:-whagons}
 TENANT=${E2E_TENANT:-whagons}
 OUT=${E2E_OUT:-$HERE/out}
 mkdir -p "$OUT"
-export WHAGONS_CONFIG_DIR=${WHAGONS_CONFIG_DIR:-$(mktemp -d)}
+if [ -z "${WHAGONS_CONFIG_DIR:-}" ]; then WHAGONS_CONFIG_DIR=$(mktemp -d); OWN_CONFIG=1; fi
+export WHAGONS_CONFIG_DIR
 export WHAGONS_NO_UPDATE_CHECK=1
 export WHAGONS_AGENT=${WHAGONS_AGENT:-"whagons CLI E2E"}
 export SCREENSHOT_DIR=${SCREENSHOT_DIR:-$OUT/shots}
 [ "${RECORD:-}" = 1 ] && export VIDEO_DIR=${VIDEO_DIR:-$OUT/video}
 LOG=$OUT/run.log
 : > "$LOG"
+# Whatever happens, do not leave a working key or its config behind.
+on_exit() {
+  if [ -n "${LOGGED_IN:-}" ]; then "$W" auth logout >/dev/null 2>&1 && echo "revoked the test key on exit" | tee -a "$LOG"; fi
+  if [ -n "${OWN_CONFIG:-}" ]; then rm -rf "$WHAGONS_CONFIG_DIR"; fi
+}
+trap on_exit EXIT
 step() { printf '\n== %s\n' "$*" | tee -a "$LOG"; }
 fail() { echo "FAIL: $*" | tee -a "$LOG"; exit 1; }
 [ -n "${E2E_EMAIL:-}" ] && [ -n "${E2E_PASSWORD:-}" ] || fail "set E2E_EMAIL and E2E_PASSWORD"
@@ -53,9 +60,7 @@ echo "$APPROVAL" | grep -q '"ok":true' || fail "browser approval"
 
 step "auth wait"
 "$W" auth wait --timeout 60s --json 2>>"$LOG" | tee -a "$LOG" || fail "auth wait"
-# Whatever happens next, do not leave a working key behind.
 LOGGED_IN=1
-trap '[ -n "${LOGGED_IN:-}" ] && "$W" auth logout >/dev/null 2>&1 && echo "revoked the test key on exit" | tee -a "$LOG"' EXIT
 
 step "whoami"
 WHO=$("$W" whoami --json) || fail "whoami"
