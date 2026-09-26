@@ -32,7 +32,7 @@ if (-not $tarball) { throw "No download for $pkg@$version." }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("whagons-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
-  Write-Host "Downloading whagons $version for win32-$arch..."
+  Write-Host "Downloading whagons $version for windows-$arch..."
   $tgz = Join-Path $tmp 'pkg.tgz'
   Invoke-WebRequest -UseBasicParsing -Uri $tarball -OutFile $tgz
 
