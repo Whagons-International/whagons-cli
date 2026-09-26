@@ -145,6 +145,7 @@ older CLIs stop with exit code 9. Details: [docs/design.md](docs/design.md).
 
 ```sh
 go test ./...                           # unit and end-to-end tests (fake gateway)
+E2E_EMAIL=… E2E_PASSWORD=… e2e/live.sh  # against real staging (see AGENTS.md)
 go run ./cmd/whagons --help
 node scripts/release.mjs 0.2.0          # build every platform into dist/
 node scripts/release.mjs 0.2.0 --publish

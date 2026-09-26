@@ -1,0 +1,12 @@
+{
+  "name": "whagons-cli-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Live end-to-end test of the whagons CLI against a real Whagons stack.",
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0"
+  }
+}

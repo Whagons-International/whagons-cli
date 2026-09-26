@@ -44,9 +44,17 @@ Agents and scripts depend on this CLI. Do not break them.
 gateway (`internal/cli/cli_test.go`). Add a case there for every new command.
 `gofmt -l .` and `go vet ./...` must be clean.
 
+`e2e/live.sh` runs the CLI against a real stack (staging by default): browser
+login through Playwright, then create, read, update, comment, MCP, history
+attribution, delete and logout. Run it after upgrading the Gonvex runtime, the
+gateway, or before a release; the fake gateway cannot catch server drift.
+Setup once with `cd e2e && npm run setup`, then
+`E2E_EMAIL=… E2E_PASSWORD=… W=./whagons e2e/live.sh`. The user must be allowed
+to approve CLI logins in `E2E_TENANT` (default `whagons`).
+
 ## Releasing
 
-1. Update `CHANGELOG.md`.
+1. Update `CHANGELOG.md` and run `e2e/live.sh` with the new build.
 2. `git tag vX.Y.Z && git push origin vX.Y.Z`. The release workflow builds all
    platforms, attaches archives and checksums to the GitHub release, and
    publishes to npm when the `NPM_TOKEN` secret is set.
