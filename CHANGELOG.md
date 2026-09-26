@@ -6,7 +6,7 @@
   for people, and imported tenants had tasks sharing a number.
 - `tasks open` built a broken link: it put the tenant id in front of a host
   that already had the tenant. It now opens the task dialog on the tenant's
-  host (`?search=<number>&taskOpen=details`, or `?task=<id>`), and `whoami`
+  host (`?search=<number>&taskOpen=details`, or `?task=<id>&taskOpen=details`), and `whoami`
   shows that host as `appUrl`.
 - Releases publish `whagons` only after the registry serves every platform
   package, so no one installs it without its binary.

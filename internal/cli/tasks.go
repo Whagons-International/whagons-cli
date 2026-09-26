@@ -829,9 +829,10 @@ func (a *App) tasksOpenCmd() *cobra.Command {
 			if ref == "" {
 				return output.Usage("missing task number or id")
 			}
-			// The workspace page opens the task dialog for ?task=<id>, and
-			// for ?search=<number>&taskOpen=details.
-			query := url.Values{"task": {ref}}
+			// The workspace page opens a task's details for
+			// ?task=<id>&taskOpen=details (the link push notifications use),
+			// and for ?search=<number>&taskOpen=details.
+			query := url.Values{"task": {ref}, "taskOpen": {"details"}}
 			if numericRef.MatchString(ref) {
 				query = url.Values{"search": {ref}, "taskOpen": {"details"}}
 			}

@@ -502,7 +502,7 @@ func TestTasksOpenLinksToTheTaskDialog(t *testing.T) {
 	}
 	t.Setenv("WHAGONS_TENANT", "tenant_07ea17fe")
 	code, out, _ = run(t, "", "tasks", "open", "019fdf4f-ddb4-7728-b808-9ba0b0bef86f", "--print")
-	want = "https://staging.whagons.com/workspace/all?task=019fdf4f-ddb4-7728-b808-9ba0b0bef86f"
+	want = "https://staging.whagons.com/workspace/all?task=019fdf4f-ddb4-7728-b808-9ba0b0bef86f&taskOpen=details"
 	if got := decode(t, out).(map[string]any)["url"]; code != 0 || got != want {
 		t.Fatalf("id with a tenant id: got %v (exit %d), want %s", got, code, want)
 	}
