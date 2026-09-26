@@ -30,7 +30,7 @@ function binaryPath() {
   } catch {
     console.error(
       `whagons: the platform package ${pkg} is not installed.\n` +
-        `Reinstall with optional dependencies enabled: npm install -g whagons\n` +
+        `Reinstall with optional dependencies and fresh registry data: npm install -g whagons --include=optional --prefer-online\n` +
         `Or install the standalone binary: curl -fsSL https://docs.staging.whagons.com/install.sh | sh`,
     );
     process.exit(1);

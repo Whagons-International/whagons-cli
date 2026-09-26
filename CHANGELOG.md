@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Releases publish `whagons` only after the registry serves every platform
+  package, so no one installs it without its binary.
+- The launcher's "platform package is not installed" error suggests
+  `--include=optional --prefer-online`.
+
 ## 0.1.1
 
 - Windows npm packages are now named `whagons-cli-windows-<arch>` (npm refused

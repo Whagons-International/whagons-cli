@@ -141,6 +141,27 @@ if (publish) {
   for (const t of TARGETS) {
     run("npm", flags, { cwd: join(dist, "npm", t.npmName) });
   }
+  // The registry can answer 404 for a new version for a few minutes. An
+  // install in that window silently skips the optional platform package, so
+  // publish the main package only once every platform package is served.
+  if (!dryRun) {
+    const registry = (process.env.npm_config_registry || "https://registry.npmjs.org").replace(/\/$/, "");
+    const deadline = Date.now() + 15 * 60 * 1000;
+    let pending = TARGETS.map((t) => t.npmName);
+    while (pending.length > 0) {
+      const served = await Promise.all(
+        pending.map((name) => fetch(`${registry}/${name}/${version}`).then((r) => r.ok, () => false)),
+      );
+      pending = pending.filter((_, i) => !served[i]);
+      if (pending.length === 0) break;
+      if (Date.now() > deadline) {
+        console.error(`still not served after 15 minutes: ${pending.join(", ")}; publish whagons by hand once they are`);
+        process.exit(1);
+      }
+      console.log(`waiting for the registry to serve ${pending.join(", ")}`);
+      await new Promise((resolve) => setTimeout(resolve, 15000));
+    }
+  }
   run("npm", flags, { cwd: mainDir });
   console.log(`\nPublished whagons@${version} (${tag})`);
 } else if (!existsSync(join(mainDir, "package.json"))) {
