@@ -21,7 +21,9 @@ func init() {
 	}
 	// `go install …@vX.Y.Z` builds carry the module version but no ldflags.
 	if info, ok := debug.ReadBuildInfo(); ok {
-		if v := strings.TrimPrefix(info.Main.Version, "v"); v != "" && v != "(devel)" {
+		// Local builds carry a VCS pseudo-version (0.0.0-<date>-<commit>);
+		// only real tags count as releases.
+		if v := strings.TrimPrefix(info.Main.Version, "v"); v != "" && v != "(devel)" && !strings.HasPrefix(v, "0.0.0-") {
 			Version = v
 		}
 		for _, setting := range info.Settings {
