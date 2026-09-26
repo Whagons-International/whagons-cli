@@ -1,0 +1,210 @@
+{
+  "consumer": "whagons-cli",
+  "repository": "Whagons-International/whagons-cli",
+  "instructions": "Every released whagons CLI calls these /api/v1 operations. Keep them backward compatible (add optional fields only). Removing or changing one needs /api/v2 and a CLI release first. Regenerate with: UPDATE_CONTRACT=1 go test ./internal/client -run TestContractFile",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/v1/meta",
+      "since": "1.1.0",
+      "optional": true,
+      "purpose": "version policy and feature detection"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/me/tenants",
+      "since": "1.0.0",
+      "purpose": "whoami, key verification"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/me/key",
+      "since": "1.1.0",
+      "optional": true,
+      "purpose": "auth logout revokes the key"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/functions",
+      "since": "1.0.0",
+      "purpose": "functions list/search, describe fallback"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/functions/{path}",
+      "since": "1.1.0",
+      "optional": true,
+      "purpose": "functions describe, call argument typing"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/functions",
+      "since": "1.0.0",
+      "purpose": "call"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/cli/login",
+      "since": "1.1.0",
+      "optional": true,
+      "purpose": "auth login (browser)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/cli/login/token",
+      "since": "1.1.0",
+      "optional": true,
+      "purpose": "auth login / auth wait polling"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "since": "1.0.0",
+      "purpose": "tasks list/get, board number lookup"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/tasks",
+      "since": "1.0.0",
+      "purpose": "tasks create"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tasks",
+      "since": "1.0.0",
+      "purpose": "tasks update"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/tasks",
+      "since": "1.0.0",
+      "purpose": "tasks delete"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/task-comments",
+      "since": "1.0.0",
+      "purpose": "tasks comments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-comments",
+      "since": "1.0.0",
+      "purpose": "tasks comment"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-assignments",
+      "since": "1.0.0",
+      "purpose": "tasks assign"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-tags",
+      "since": "1.0.0",
+      "purpose": "tasks tag"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/task-logs",
+      "since": "1.0.0",
+      "purpose": "tasks logs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-approval",
+      "since": "1.0.0",
+      "purpose": "tasks approve"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-acknowledgment",
+      "since": "1.0.0",
+      "purpose": "tasks acknowledge"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/custom-fields",
+      "since": "1.0.0",
+      "purpose": "custom-fields, --field name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/task-custom-field-values",
+      "since": "1.0.0",
+      "purpose": "tasks fields"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/task-custom-field-values",
+      "since": "1.0.0",
+      "purpose": "tasks fields --set"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspaces",
+      "since": "1.0.0",
+      "purpose": "workspaces, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/categories",
+      "since": "1.0.0",
+      "purpose": "categories, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/statuses",
+      "since": "1.0.0",
+      "purpose": "statuses, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/priorities",
+      "since": "1.0.0",
+      "purpose": "priorities, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/teams",
+      "since": "1.0.0",
+      "purpose": "teams, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "since": "1.0.0",
+      "purpose": "users, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/spots",
+      "since": "1.0.0",
+      "purpose": "spots, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tags",
+      "since": "1.0.0",
+      "purpose": "tags, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/templates",
+      "since": "1.0.0",
+      "purpose": "templates, name lookup"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant-conversations",
+      "since": "1.0.0",
+      "purpose": "assistant conversations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/assistant-messages",
+      "since": "1.0.0",
+      "purpose": "assistant messages"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: go test ./...
+      - name: Build all platforms and npm packages
+        run: node scripts/release.mjs "${GITHUB_REF_NAME#v}"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/archives/* \
+            --title "whagons ${GITHUB_REF_NAME#v}" \
+            --notes "See CHANGELOG.md. Install: npm install -g whagons, or curl -fsSL https://docs.staging.whagons.com/install.sh | sh"
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN is not set; publish locally with: node scripts/release.mjs ${GITHUB_REF_NAME#v} --publish"
+            exit 0
+          fi
+          tag=latest
+          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
+          for dir in dist/npm/whagons-cli-*; do
+            (cd "$dir" && npm publish --access public --tag "$tag")
+          done
+          (cd dist/npm/whagons && npm publish --access public --tag "$tag")
