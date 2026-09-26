@@ -300,7 +300,7 @@ func (a *App) docsCmd() *cobra.Command {
 				content := cleanSearchText(text(result["content"]))
 				if text(result["type"]) == "page" {
 					entry.Title = content
-				} else if content != "" && len(entry.Snippets) < 3 {
+				} else if content != "" && len(entry.Snippets) < 3 && !containsString(entry.Snippets, content) && !strings.EqualFold(content, entry.Title) {
 					entry.Snippets = append(entry.Snippets, content)
 				}
 			}
@@ -351,6 +351,15 @@ func (a *App) docsCmd() *cobra.Command {
 }
 
 var searchMarkup = strings.NewReplacer("<mark>", "", "</mark>", "", "**", "", "`", "")
+
+func containsString(list []string, value string) bool {
+	for _, item := range list {
+		if strings.EqualFold(item, value) {
+			return true
+		}
+	}
+	return false
+}
 
 func cleanSearchText(value string) string {
 	return strings.Join(strings.Fields(searchMarkup.Replace(value)), " ")
