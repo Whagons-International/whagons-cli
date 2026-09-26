@@ -44,9 +44,11 @@ asked for.
     whagons tasks assign 3465 me
     whagons tasks logs 3465
 
-A task is its board number (3465) or its id. Workspaces, statuses,
-priorities, teams, spots, templates, tags and users accept an id or a name
-(accents and case are ignored). "me" means the logged-in user.
+A task is its board number (3465) or its id. Numbers are for people: when
+you change a task you found or created, pass its id ("taskId" in create
+output, "_id" in lists). Workspaces, statuses, priorities, teams, spots,
+templates, tags and users accept an id or a name (accents and case are
+ignored). "me" means the logged-in user.
 
 Reference data: whagons workspaces | statuses | priorities | categories |
 teams | users | spots | tags | templates | custom-fields.

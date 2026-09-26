@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `guide` and the MCP tools tell agents to change tasks by id: numbers are
+  for people, and imported tenants had tasks sharing a number.
 - `tasks open` built a broken link: it put the tenant id in front of a host
   that already had the tenant. It now opens the task dialog on the tenant's
   host (`?search=<number>&taskOpen=details`, or `?task=<id>`), and `whoami`

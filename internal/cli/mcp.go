@@ -81,7 +81,7 @@ func stringList(args map[string]any, key string) []string {
 var readOnly = map[string]any{"readOnlyHint": true, "openWorldHint": false}
 
 func mcpTools() []mcpTool {
-	taskRef := prop("string", "Task board number (e.g. 3465) or task id")
+	taskRef := prop("string", "Task id (preferred when changing a task: taskId from create_task, _id from search_tasks) or board number (e.g. 3465)")
 	return []mcpTool{
 		{Name: "whoami", Title: "Who am I", Description: "Show the Whagons user, tenant and agent label this server acts as.",
 			InputSchema: object(nil, map[string]any{}), Annotations: readOnly,
