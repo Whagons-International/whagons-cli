@@ -34,14 +34,16 @@ type LoginStart struct {
 
 // LoginResult is delivered once the user approves.
 type LoginResult struct {
-	APIKey    string   `json:"apiKey"`
-	TenantID  string   `json:"tenantId"`
-	ProjectID string   `json:"projectId,omitempty"`
-	KeyID     string   `json:"keyId,omitempty"`
-	KeyName   string   `json:"keyName,omitempty"`
-	Scopes    []string `json:"scopes,omitempty"`
-	ExpiresAt any      `json:"expiresAt,omitempty"`
-	User      struct {
+	APIKey   string `json:"apiKey"`
+	TenantID string `json:"tenantId"`
+	// TenantDomain is the organization's host label, e.g. "whagons".
+	TenantDomain string   `json:"tenantDomain,omitempty"`
+	ProjectID    string   `json:"projectId,omitempty"`
+	KeyID        string   `json:"keyId,omitempty"`
+	KeyName      string   `json:"keyName,omitempty"`
+	Scopes       []string `json:"scopes,omitempty"`
+	ExpiresAt    any      `json:"expiresAt,omitempty"`
+	User         struct {
 		ID    string `json:"id,omitempty"`
 		Email string `json:"email,omitempty"`
 		Name  string `json:"name,omitempty"`

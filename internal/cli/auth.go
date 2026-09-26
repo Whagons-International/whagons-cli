@@ -253,6 +253,7 @@ func (a *App) finishLogin(ctx context.Context, pending pendingLogin) error {
 	profile := a.profileFor(resolved)
 	profile.APIKey = result.APIKey
 	profile.Tenant = result.TenantID
+	profile.TenantDomain = result.TenantDomain
 	if result.ProjectID != "" {
 		profile.ProjectID = result.ProjectID
 	}
@@ -269,7 +270,7 @@ func (a *App) finishLogin(ctx context.Context, pending pendingLogin) error {
 	if err := a.saveProfile(pending.Profile, profile); err != nil {
 		return err
 	}
-	a.Printer.Success("Logged in to %s as %s", profile.Tenant, displayUser(profile.User))
+	a.Printer.Success("Logged in to %s as %s", firstNonEmpty(profile.TenantDomain, profile.Tenant), displayUser(profile.User))
 	return a.print(loginSummary(pending.Profile, profile))
 }
 
@@ -309,6 +310,7 @@ func loginSummary(name string, profile *config.Profile) map[string]any {
 		"profile":     name,
 		"environment": profile.Environment,
 		"tenant":      profile.Tenant,
+		"tenantName":  profile.TenantDomain,
 		"user":        profile.User,
 		"key":         config.RedactKey(profile.APIKey),
 		"keyName":     profile.KeyName,
@@ -377,6 +379,9 @@ func (a *App) status(ctx context.Context, offline bool) error {
 	if resolved.Profile != nil {
 		result["user"] = resolved.Profile.User
 		result["keyName"] = resolved.Profile.KeyName
+		if resolved.Profile.TenantDomain != "" && resolved.Tenant == resolved.Profile.Tenant {
+			result["tenantName"] = resolved.Profile.TenantDomain
+		}
 	}
 	if resolved.APIKey == "" {
 		result["hint"] = "run `whagons auth login`"
@@ -524,7 +529,7 @@ func (a *App) authListCmd() *cobra.Command {
 					"profile":     name,
 					"current":     name == a.Config.CurrentProfile,
 					"environment": firstNonEmpty(profile.Environment, config.DefaultEnvironment),
-					"tenant":      profile.Tenant,
+					"tenant":      firstNonEmpty(profile.TenantDomain, profile.Tenant),
 					"user":        displayUser(profile.User),
 					"key":         config.RedactKey(profile.APIKey),
 				})

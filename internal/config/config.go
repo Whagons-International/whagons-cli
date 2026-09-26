@@ -70,20 +70,22 @@ type User struct {
 
 // Profile is one saved login.
 type Profile struct {
-	Environment string    `json:"environment,omitempty"`
-	APIURL      string    `json:"apiUrl,omitempty"`
-	AppURL      string    `json:"appUrl,omitempty"`
-	DocsURL     string    `json:"docsUrl,omitempty"`
-	Tenant      string    `json:"tenant,omitempty"`
-	ProjectID   string    `json:"projectId,omitempty"`
-	APIKey      string    `json:"apiKey,omitempty"`
-	KeyID       string    `json:"keyId,omitempty"`
-	KeyName     string    `json:"keyName,omitempty"`
-	Scopes      []string  `json:"scopes,omitempty"`
-	User        User      `json:"user,omitempty"`
-	Agent       string    `json:"agent,omitempty"`
-	LoggedInAt  time.Time `json:"loggedInAt,omitempty"`
-	ExpiresAt   string    `json:"expiresAt,omitempty"`
+	Environment string `json:"environment,omitempty"`
+	APIURL      string `json:"apiUrl,omitempty"`
+	AppURL      string `json:"appUrl,omitempty"`
+	DocsURL     string `json:"docsUrl,omitempty"`
+	Tenant      string `json:"tenant,omitempty"`
+	// TenantDomain is the organization's readable host label (display only).
+	TenantDomain string    `json:"tenantDomain,omitempty"`
+	ProjectID    string    `json:"projectId,omitempty"`
+	APIKey       string    `json:"apiKey,omitempty"`
+	KeyID        string    `json:"keyId,omitempty"`
+	KeyName      string    `json:"keyName,omitempty"`
+	Scopes       []string  `json:"scopes,omitempty"`
+	User         User      `json:"user,omitempty"`
+	Agent        string    `json:"agent,omitempty"`
+	LoggedInAt   time.Time `json:"loggedInAt,omitempty"`
+	ExpiresAt    string    `json:"expiresAt,omitempty"`
 }
 
 // File is the on-disk config.
