@@ -105,6 +105,13 @@ step "get + generic call"
 "$W" tasks get "$TASK_ID" --json --jq '{id, name, createdVia}' | tee -a "$LOG" || fail "get"
 "$W" call tasks.getByNumericId -d "{\"id\": $N}" --json --jq 'if type=="array" then .[0] else . end | {id, name}' | tee -a "$LOG" || fail "call"
 
+step "open link"
+APP_URL=$("$W" whoami --json --jq '.appUrl')
+LINK=$("$W" tasks open "$TASK_ID" --print --json --jq '.url') || fail "tasks open"
+echo "$LINK" | tee -a "$LOG"
+[ "$LINK" = "$APP_URL/workspace/all?task=$TASK_ID&taskOpen=details" ] || fail "tasks open link $LINK is not on $APP_URL"
+curl -fsS -o /dev/null "$LINK" || fail "tasks open link does not load"
+
 step "comment"
 "$W" tasks comment "$TASK_ID" "Checked by the whagons CLI end-to-end test." --json | tee -a "$LOG" || fail "comment"
 "$W" tasks comments "$TASK_ID" --json --jq '.[] | {authorKind, authorName, source, note}' | tee -a "$LOG"
