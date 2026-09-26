@@ -58,7 +58,7 @@ The function catalog has every query, mutation and action of the web app.
     whagons functions search <words>        # find candidates
     whagons functions describe <path>       # arguments, result, example
     whagons call <path> -a key=value -a other:='{"json":true}'
-    whagons call <path> '{"json":"object"}'
+    whagons call <path> -d '{"json":"object"}'   # or -d @args.json, -d -
 
 -a values are converted to the types the function expects. Use key:=JSON for
 arrays and objects. Functions marked "destructive" need --yes; confirm with the

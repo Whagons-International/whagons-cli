@@ -221,6 +221,7 @@ func (a *App) printDescription(d functionDescription) error {
 func (a *App) callCmd() *cobra.Command {
 	var (
 		in     argInput
+		data   string
 		dryRun bool
 	)
 	cmd := &cobra.Command{
@@ -229,6 +230,7 @@ func (a *App) callCmd() *cobra.Command {
 		Long: `Run a function from the catalog (` + "`whagons functions search …`" + `) with your
 permissions. Arguments come from a JSON object, a file, stdin, or -a flags:
 
+  -d '{"k": 1}'    JSON object (also as the second argument; -d @file, -d -)
   -a key=value     value is converted to the type the function expects
   -a key:=JSON     raw JSON (numbers, booleans, arrays, objects)
   -a a.b=value     nested object fields
@@ -236,6 +238,7 @@ permissions. Arguments come from a JSON object, a file, stdin, or -a flags:
 Functions marked destructive need --yes when no one is at a terminal.`,
 		Example: `  whagons call workspaces.list
   whagons call tasks.getByNumericId -a id=3465
+  whagons call tasks.listWindow -d '{"offset": 0, "limit": 20, "search": "leak"}'
   whagons call taskResources.listTaskNotes -a taskId=<task id>
   whagons call tasks.updateByNumericId -a numericId:=3465 -a updates:='{"name":"New title"}'
   echo '{"id": 3465}' | whagons call tasks.getByNumericId -
@@ -248,6 +251,19 @@ Functions marked destructive need --yes when no one is at a terminal.`,
 			path := strings.TrimSpace(args[0])
 			if len(args) == 2 {
 				in.JSON = args[1]
+			}
+			if data != "" {
+				if len(args) == 2 {
+					return output.Usage("pass the JSON arguments once: as the second argument or with --data")
+				}
+				if file, ok := strings.CutPrefix(data, "@"); ok {
+					if in.File != "" {
+						return output.Usage("use --data @file or --args-file, not both")
+					}
+					in.File = file
+				} else {
+					in.JSON = data
+				}
 			}
 			c, _, err := a.client()
 			if err != nil {
@@ -297,6 +313,7 @@ Functions marked destructive need --yes when no one is at a terminal.`,
 			return a.print(value)
 		},
 	}
+	cmd.Flags().StringVarP(&data, "data", "d", "", "JSON arguments, @file, or - for stdin")
 	cmd.Flags().StringArrayVarP(&in.Pairs, "arg", "a", nil, "argument key=value or key:=json (repeatable)")
 	cmd.Flags().StringVarP(&in.File, "args-file", "f", "", "read arguments from a JSON file (- for stdin)")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "print the request without running it")

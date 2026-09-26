@@ -8,6 +8,7 @@
   shows it in `whoami` and `auth list`.
 - `docs search` returns one row per page with clean snippets.
 - JSON output keeps `<`, `>` and `&` readable.
+- `call` takes `-d/--data` (JSON, `@file` or `-`) like `api` does.
 
 ## 0.1.0
 

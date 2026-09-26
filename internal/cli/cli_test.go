@@ -334,6 +334,37 @@ func TestCallCoercesAndGuardsDestructive(t *testing.T) {
 	}
 }
 
+func TestCallTakesDataLikeAPI(t *testing.T) {
+	g := newFakeGateway(t)
+	env(t, g, "whg_live_good")
+	code, out, errText := run(t, "", "call", "tasks.getByNumericId", "-d", `{"id": 12}`)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errText)
+	}
+	if id := decode(t, out).(map[string]any)["args"].(map[string]any)["id"]; id != float64(12) {
+		t.Fatalf("-d JSON: id=%v", id)
+	}
+	file := filepath.Join(t.TempDir(), "args.json")
+	if err := os.WriteFile(file, []byte(`{"id": 13}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errText = run(t, "", "call", "tasks.getByNumericId", "-d", "@"+file, "-a", "id=14")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errText)
+	}
+	if id := decode(t, out).(map[string]any)["args"].(map[string]any)["id"]; id != float64(14) {
+		t.Fatalf("-a must override -d @file: id=%v", id)
+	}
+	code, out, _ = run(t, `{"id": 15}`, "call", "tasks.getByNumericId", "-d", "-", "--dry-run")
+	if code != 0 || decode(t, out).(map[string]any)["args"].(map[string]any)["id"] != float64(15) {
+		t.Fatalf("-d - reads stdin: %d %s", code, out)
+	}
+	code, _, _ = run(t, "", "call", "tasks.getByNumericId", `{"id": 1}`, "-d", `{"id": 2}`)
+	if code != output.ExitUsage {
+		t.Fatalf("JSON twice must be a usage error, got exit %d", code)
+	}
+}
+
 func TestFunctionsSearchAndDescribe(t *testing.T) {
 	g := newFakeGateway(t)
 	env(t, g, "whg_live_good")
