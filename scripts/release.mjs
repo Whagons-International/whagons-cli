@@ -20,13 +20,15 @@ if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
   process.exit(2);
 }
 
+// npmName: npm's spam filter refuses "whagons-cli-win32-*", so Windows
+// packages use "windows" in the name (their os field is still win32).
 const TARGETS = [
-  { goos: "linux", goarch: "amd64", npmOs: "linux", npmCpu: "x64" },
-  { goos: "linux", goarch: "arm64", npmOs: "linux", npmCpu: "arm64" },
-  { goos: "darwin", goarch: "amd64", npmOs: "darwin", npmCpu: "x64" },
-  { goos: "darwin", goarch: "arm64", npmOs: "darwin", npmCpu: "arm64" },
-  { goos: "windows", goarch: "amd64", npmOs: "win32", npmCpu: "x64" },
-  { goos: "windows", goarch: "arm64", npmOs: "win32", npmCpu: "arm64" },
+  { goos: "linux", goarch: "amd64", npmOs: "linux", npmCpu: "x64", npmName: "whagons-cli-linux-x64" },
+  { goos: "linux", goarch: "arm64", npmOs: "linux", npmCpu: "arm64", npmName: "whagons-cli-linux-arm64" },
+  { goos: "darwin", goarch: "amd64", npmOs: "darwin", npmCpu: "x64", npmName: "whagons-cli-darwin-x64" },
+  { goos: "darwin", goarch: "arm64", npmOs: "darwin", npmCpu: "arm64", npmName: "whagons-cli-darwin-arm64" },
+  { goos: "windows", goarch: "amd64", npmOs: "win32", npmCpu: "x64", npmName: "whagons-cli-windows-x64" },
+  { goos: "windows", goarch: "arm64", npmOs: "win32", npmCpu: "arm64", npmName: "whagons-cli-windows-arm64" },
 ];
 
 const dist = join(root, "dist");
@@ -58,7 +60,7 @@ const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest(
 
 for (const t of TARGETS) {
   const exe = t.goos === "windows" ? "whagons.exe" : "whagons";
-  const npmName = `whagons-cli-${t.npmOs}-${t.npmCpu}`;
+  const npmName = t.npmName;
   const pkgDir = join(dist, "npm", npmName);
   const binDir = join(pkgDir, "bin");
   mkdirSync(binDir, { recursive: true });
@@ -121,7 +123,7 @@ writeFileSync(
       bin: { whagons: "bin/whagons.js" },
       files: ["bin", "README.md"],
       engines: { node: ">=16" },
-      optionalDependencies: Object.fromEntries(TARGETS.map((t) => [`whagons-cli-${t.npmOs}-${t.npmCpu}`, version])),
+      optionalDependencies: Object.fromEntries(TARGETS.map((t) => [t.npmName, version])),
     },
     null,
     2,
@@ -137,7 +139,7 @@ if (publish) {
   if (dryRun) flags.push("--dry-run");
   // Platform packages first so the main package never points at missing versions.
   for (const t of TARGETS) {
-    run("npm", flags, { cwd: join(dist, "npm", `whagons-cli-${t.npmOs}-${t.npmCpu}`) });
+    run("npm", flags, { cwd: join(dist, "npm", t.npmName) });
   }
   run("npm", flags, { cwd: mainDir });
   console.log(`\nPublished whagons@${version} (${tag})`);

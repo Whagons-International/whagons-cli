@@ -12,8 +12,8 @@ const PLATFORMS = {
   "linux arm64": "whagons-cli-linux-arm64",
   "darwin x64": "whagons-cli-darwin-x64",
   "darwin arm64": "whagons-cli-darwin-arm64",
-  "win32 x64": "whagons-cli-win32-x64",
-  "win32 arm64": "whagons-cli-win32-arm64",
+  "win32 x64": "whagons-cli-windows-x64",
+  "win32 arm64": "whagons-cli-windows-arm64",
 };
 
 function binaryPath() {

@@ -32,8 +32,11 @@ var Registry = "https://registry.npmjs.org"
 // MainPackage is the npm package users install.
 const MainPackage = "whagons"
 
-// PlatformPackage is the npm package holding this platform's binary.
-func PlatformPackage() string { return "whagons-cli-" + buildinfo.Platform() }
+// PlatformPackage is the npm package holding this platform's binary. npm's
+// spam filter refuses "whagons-cli-win32-*", so Windows uses "windows".
+func PlatformPackage() string {
+	return "whagons-cli-" + strings.Replace(buildinfo.Platform(), "win32-", "windows-", 1)
+}
 
 // Latest returns the newest published version.
 func Latest(ctx context.Context) (string, error) {

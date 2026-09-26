@@ -7,7 +7,7 @@
 #   WHAGONS_INSTALL_DIR  target directory (default: %LOCALAPPDATA%\Programs\whagons)
 #   WHAGONS_NPM_REGISTRY registry mirror (default: https://registry.npmjs.org)
 #
-# The binary comes from the whagons-cli-win32-<arch> npm package and is checked
+# The binary comes from the whagons-cli-windows-<arch> npm package and is checked
 # against the registry's sha512 integrity hash before it is installed.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -18,7 +18,7 @@ $installDir = if ($env:WHAGONS_INSTALL_DIR) { $env:WHAGONS_INSTALL_DIR } else { 
 
 $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
 $arch = if ($osArch -eq [System.Runtime.InteropServices.Architecture]::Arm64) { 'arm64' } else { 'x64' }
-$pkg = "whagons-cli-win32-$arch"
+$pkg = "whagons-cli-windows-$arch"
 
 if ($version -eq 'latest') {
   $version = (Invoke-RestMethod -UseBasicParsing "$registry/whagons/latest").version
