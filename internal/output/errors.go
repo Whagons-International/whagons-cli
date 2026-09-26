@@ -1,7 +1,6 @@
 package output
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -59,8 +58,8 @@ func AsError(err error) *Error {
 func (p *Printer) ReportError(err error) int {
 	e := AsError(err)
 	if p.WantsJSON() {
-		data, _ := json.Marshal(map[string]any{"error": e})
-		fmt.Fprintln(p.Err, string(data))
+		data, _ := encodeJSON(map[string]any{"error": e}, false)
+		p.Err.Write(data)
 		return e.Exit
 	}
 	fmt.Fprintf(p.Err, "%s %s\n", p.style("31", "error:"), e.Message)

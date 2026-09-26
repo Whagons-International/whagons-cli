@@ -165,20 +165,27 @@ func (p *Printer) style(code, text string) string {
 	return "\x1b[" + code + "m" + text + "\x1b[0m"
 }
 
-func (p *Printer) writeJSON(value any) error {
-	var (
-		data []byte
-		err  error
-	)
-	if p.Pretty || p.outTTY {
-		data, err = json.MarshalIndent(value, "", "  ")
-	} else {
-		data, err = json.Marshal(value)
+// encodeJSON renders JSON without HTML escaping, so "<", ">" and "&" stay
+// readable for people and agents.
+func encodeJSON(value any, indent bool) ([]byte, error) {
+	var buf bytes.Buffer
+	encoder := json.NewEncoder(&buf)
+	encoder.SetEscapeHTML(false)
+	if indent {
+		encoder.SetIndent("", "  ")
 	}
+	if err := encoder.Encode(value); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func (p *Printer) writeJSON(value any) error {
+	data, err := encodeJSON(value, p.Pretty || p.outTTY)
 	if err != nil {
 		return err
 	}
-	_, err = p.Out.Write(append(data, '\n'))
+	_, err = p.Out.Write(data)
 	return err
 }
 
@@ -210,11 +217,11 @@ func (p *Printer) runJQ(value any) error {
 			}
 			continue
 		}
-		data, err := json.Marshal(result)
+		data, err := encodeJSON(result, false)
 		if err != nil {
 			return err
 		}
-		if _, err := p.Out.Write(append(data, '\n')); err != nil {
+		if _, err := p.Out.Write(data); err != nil {
 			return err
 		}
 	}

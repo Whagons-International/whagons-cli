@@ -272,28 +272,50 @@ func (a *App) docsCmd() *cobra.Command {
 			if err := json.Unmarshal(data, &results); err != nil {
 				return fmt.Errorf("unexpected docs search response")
 			}
-			seen := map[string]bool{}
-			out := []map[string]any{}
+			// One row per page, in ranking order, with up to three clean
+			// snippets from its matching headings and text.
+			type hit struct {
+				Title    string   `json:"title"`
+				Path     string   `json:"path"`
+				URL      string   `json:"url"`
+				Snippets []string `json:"snippets,omitempty"`
+			}
+			order := []string{}
+			pages := map[string]*hit{}
 			for _, result := range results {
 				link := text(result["url"])
-				page := strings.SplitN(link, "#", 2)[0]
-				if link == "" || seen[page] && text(result["type"]) == "page" {
+				if link == "" {
 					continue
 				}
-				seen[page] = true
-				out = append(out, map[string]any{
-					"title": firstNonEmpty(text(result["content"]), text(result["title"])),
-					"type":  text(result["type"]),
-					"path":  strings.TrimPrefix(page, "/docs/"),
-					"url":   resolved.DocsURL + link,
-				})
-				if limit > 0 && len(out) >= limit {
-					break
+				page := strings.SplitN(link, "#", 2)[0]
+				entry, ok := pages[page]
+				if !ok {
+					if limit > 0 && len(order) >= limit {
+						continue
+					}
+					entry = &hit{Path: strings.TrimPrefix(page, "/docs/"), URL: resolved.DocsURL + page}
+					pages[page] = entry
+					order = append(order, page)
+				}
+				content := cleanSearchText(text(result["content"]))
+				if text(result["type"]) == "page" {
+					entry.Title = content
+				} else if content != "" && len(entry.Snippets) < 3 {
+					entry.Snippets = append(entry.Snippets, content)
 				}
 			}
+			out := make([]*hit, 0, len(order))
+			for _, page := range order {
+				entry := pages[page]
+				if entry.Title == "" {
+					entry.Title = entry.Path
+				}
+				out = append(out, entry)
+			}
 			return a.print(out,
-				output.Column{Header: "path", Path: "path", Max: 50},
-				output.Column{Header: "title", Path: "title", Max: 70},
+				output.Column{Header: "path", Path: "path", Max: 44},
+				output.Column{Header: "title", Path: "title", Max: 40},
+				output.Column{Header: "matches", Path: "snippets", Max: 60},
 			)
 		},
 	}
@@ -326,6 +348,12 @@ func (a *App) docsCmd() *cobra.Command {
 	}
 	cmd.AddCommand(search, read)
 	return cmd
+}
+
+var searchMarkup = strings.NewReplacer("<mark>", "", "</mark>", "", "**", "", "`", "")
+
+func cleanSearchText(value string) string {
+	return strings.Join(strings.Fields(searchMarkup.Replace(value)), " ")
 }
 
 func fetchPublic(ctx context.Context, endpoint string) ([]byte, error) {
