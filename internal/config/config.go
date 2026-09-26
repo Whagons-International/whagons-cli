@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -285,6 +286,49 @@ func (f *File) Resolve(o Overrides) (*Resolved, error) {
 		resolved.APIKey, resolved.APIKeySource = p.APIKey, "profile"
 	}
 	return resolved, nil
+}
+
+// TenantAppURL is the web app URL of the tenant this command acts on,
+// <domain>.<app host>. Browser logins store the tenant's own URL and readable
+// domain; API-key logins store the environment's app URL and often only the
+// tenant id, which is not a host name, so the app URL is returned unchanged.
+func (r *Resolved) TenantAppURL() string {
+	base := strings.TrimRight(r.AppURL, "/")
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Host == "" {
+		return base
+	}
+	host := parsed.Host
+	domain := ""
+	if r.Profile != nil && r.Profile.TenantDomain != "" {
+		// Back to the environment host before choosing the tenant.
+		host = strings.TrimPrefix(host, r.Profile.TenantDomain+".")
+		if r.Tenant == r.Profile.Tenant || r.Tenant == r.Profile.TenantDomain {
+			domain = r.Profile.TenantDomain
+		}
+	}
+	if domain == "" && isHostLabel(r.Tenant) {
+		domain = strings.ToLower(r.Tenant)
+	}
+	if domain != "" && !strings.HasPrefix(host, domain+".") {
+		host = domain + "." + host
+	}
+	parsed.Host = host
+	return strings.TrimRight(parsed.String(), "/")
+}
+
+// isHostLabel reports whether s can be a DNS label (tenant ids like
+// "tenant_07ea…" cannot).
+func isHostLabel(s string) bool {
+	if s == "" || len(s) > 63 || s[0] == '-' || s[len(s)-1] == '-' {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') {
+			return false
+		}
+	}
+	return true
 }
 
 func firstNonEmpty(values ...string) string {

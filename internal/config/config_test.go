@@ -116,3 +116,36 @@ func TestRedactKey(t *testing.T) {
 		}
 	}
 }
+
+func TestTenantAppURL(t *testing.T) {
+	browser := &Profile{Tenant: "tenant_07ea17fe", TenantDomain: "whagons", AppURL: "https://whagons.staging.whagons.com"}
+	cases := []struct {
+		name string
+		r    Resolved
+		want string
+	}{
+		{"browser login keeps the tenant host",
+			Resolved{Profile: browser, Tenant: "tenant_07ea17fe", AppURL: "https://whagons.staging.whagons.com"},
+			"https://whagons.staging.whagons.com"},
+		{"another tenant by domain replaces the host label",
+			Resolved{Profile: browser, Tenant: "el-rey", AppURL: "https://whagons.staging.whagons.com"},
+			"https://el-rey.staging.whagons.com"},
+		{"api key login with a domain",
+			Resolved{Tenant: "whagons", AppURL: "https://staging.whagons.com/"},
+			"https://whagons.staging.whagons.com"},
+		{"api key login with a tenant id stays on the app host",
+			Resolved{Tenant: "tenant_07ea17fe", AppURL: "https://staging.whagons.com"},
+			"https://staging.whagons.com"},
+		{"production",
+			Resolved{Tenant: "hotel-3", AppURL: "https://app.whagons.com"},
+			"https://hotel-3.app.whagons.com"},
+		{"no tenant",
+			Resolved{AppURL: "https://staging.whagons.com"},
+			"https://staging.whagons.com"},
+	}
+	for _, c := range cases {
+		if got := c.r.TenantAppURL(); got != c.want {
+			t.Errorf("%s: got %s, want %s", c.name, got, c.want)
+		}
+	}
+}

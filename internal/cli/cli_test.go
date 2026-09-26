@@ -488,3 +488,22 @@ func TestUsageErrorsExit2(t *testing.T) {
 		}
 	}
 }
+
+func TestTasksOpenLinksToTheTaskDialog(t *testing.T) {
+	g := newFakeGateway(t)
+	env(t, g, "whg_live_good")
+	code, out, errText := run(t, "", "tasks", "open", "#3465", "--print")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errText)
+	}
+	want := "https://whagons.staging.whagons.com/workspace/all?search=3465&taskOpen=details"
+	if got := decode(t, out).(map[string]any)["url"]; got != want {
+		t.Fatalf("number: got %v, want %s", got, want)
+	}
+	t.Setenv("WHAGONS_TENANT", "tenant_07ea17fe")
+	code, out, _ = run(t, "", "tasks", "open", "019fdf4f-ddb4-7728-b808-9ba0b0bef86f", "--print")
+	want = "https://staging.whagons.com/workspace/all?task=019fdf4f-ddb4-7728-b808-9ba0b0bef86f"
+	if got := decode(t, out).(map[string]any)["url"]; code != 0 || got != want {
+		t.Fatalf("id with a tenant id: got %v (exit %d), want %s", got, code, want)
+	}
+}

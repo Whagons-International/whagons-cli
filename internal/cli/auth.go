@@ -366,7 +366,7 @@ func (a *App) status(ctx context.Context, offline bool) error {
 		"profile":     resolved.ProfileName,
 		"environment": resolved.Environment.Name,
 		"apiUrl":      resolved.APIURL,
-		"appUrl":      resolved.AppURL,
+		"appUrl":      resolved.TenantAppURL(),
 		"tenant":      resolved.Tenant,
 		"agent":       agent.Label(),
 		"agentSource": agent.Source,

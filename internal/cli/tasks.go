@@ -825,15 +825,17 @@ func (a *App) tasksOpenCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			base := resolved.AppURL
-			if resolved.Tenant != "" {
-				if parsed, err := url.Parse(resolved.AppURL); err == nil && !strings.HasPrefix(parsed.Host, resolved.Tenant+".") {
-					parsed.Host = resolved.Tenant + "." + parsed.Host
-					base = parsed.String()
-				}
-			}
 			ref := strings.TrimPrefix(strings.TrimSpace(args[0]), "#")
-			link := strings.TrimRight(base, "/") + "/workspace/all?search=" + url.QueryEscape(ref)
+			if ref == "" {
+				return output.Usage("missing task number or id")
+			}
+			// The workspace page opens the task dialog for ?task=<id>, and
+			// for ?search=<number>&taskOpen=details.
+			query := url.Values{"task": {ref}}
+			if numericRef.MatchString(ref) {
+				query = url.Values{"search": {ref}, "taskOpen": {"details"}}
+			}
+			link := resolved.TenantAppURL() + "/workspace/all?" + query.Encode()
 			if !printOnly && canOpenBrowser() {
 				if err := openBrowser(link); err == nil {
 					a.Printer.Info("Opened %s", link)
