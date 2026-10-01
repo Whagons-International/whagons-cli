@@ -1,5 +1,5 @@
 // Package client talks to the Whagons External API (/api/v1). It is the
-// reusable core of the CLI: commands, and later an MCP server, sit on top.
+// shared HTTP layer for terminal commands and the MCP server.
 package client
 
 import (

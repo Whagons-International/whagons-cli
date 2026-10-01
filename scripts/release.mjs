@@ -48,7 +48,7 @@ const ldflags = `-s -w -X ${pkgPath}.Version=${version} -X ${pkgPath}.Commit=${c
 
 const common = {
   version,
-  license: "UNLICENSED",
+  license: "MIT",
   author: "Whagons",
   homepage: "https://docs.staging.whagons.com/docs/cli",
   repository: { type: "git", url: "git+https://github.com/Whagons-International/whagons-cli.git" },
@@ -70,6 +70,7 @@ for (const t of TARGETS) {
     env: { ...process.env, GOOS: t.goos, GOARCH: t.goarch, CGO_ENABLED: "0" },
   });
   chmodSync(out, 0o755);
+  cpSync(join(root, "LICENSE"), join(pkgDir, "LICENSE"));
   writeFileSync(
     join(pkgDir, "package.json"),
     JSON.stringify(
@@ -79,7 +80,7 @@ for (const t of TARGETS) {
         ...common,
         os: [t.npmOs],
         cpu: [t.npmCpu],
-        files: ["bin"],
+        files: ["bin", "LICENSE"],
         preferUnplugged: true,
       },
       null,
@@ -94,13 +95,14 @@ for (const t of TARGETS) {
   mkdirSync(staging, { recursive: true });
   cpSync(out, join(staging, exe));
   cpSync(join(root, "README.md"), join(staging, "README.md"));
+  cpSync(join(root, "LICENSE"), join(staging, "LICENSE"));
   let archive;
   if (t.goos === "windows") {
     archive = join(dist, "archives", `${base}.zip`);
-    run("zip", ["-q", "-j", archive, join(staging, exe), join(staging, "README.md")]);
+    run("zip", ["-q", "-j", archive, join(staging, exe), join(staging, "README.md"), join(staging, "LICENSE")]);
   } else {
     archive = join(dist, "archives", `${base}.tar.gz`);
-    run("tar", ["-czf", archive, "-C", staging, exe, "README.md"]);
+    run("tar", ["-czf", archive, "-C", staging, exe, "README.md", "LICENSE"]);
   }
   checksums.push(`${sha256(archive)}  ${archive.split("/").pop()}`);
 }
@@ -112,6 +114,7 @@ const mainDir = join(dist, "npm", "whagons");
 cpSync(join(root, "npm", "whagons"), mainDir, { recursive: true });
 chmodSync(join(mainDir, "bin", "whagons.js"), 0o755);
 cpSync(join(root, "README.md"), join(mainDir, "README.md"));
+cpSync(join(root, "LICENSE"), join(mainDir, "LICENSE"));
 writeFileSync(
   join(mainDir, "package.json"),
   JSON.stringify(
@@ -121,7 +124,7 @@ writeFileSync(
       ...common,
       keywords: ["whagons", "cli", "tasks", "operations", "agents", "mcp"],
       bin: { whagons: "bin/whagons.js" },
-      files: ["bin", "README.md"],
+      files: ["bin", "README.md", "LICENSE"],
       engines: { node: ">=16" },
       optionalDependencies: Object.fromEntries(TARGETS.map((t) => [t.npmName, version])),
     },
