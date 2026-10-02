@@ -1,4 +1,4 @@
-# whagons
+# Whagons CLI and MCP
 
 The Whagons command line. It does what you can do in the Whagons web app,
 from a terminal, a script, or an AI agent. Every command runs as the user who
@@ -9,9 +9,27 @@ This release targets the Gonvex v2 **staging** stack
 (`https://api.staging.whagons.com`). Production (`--env production`) accepts
 API keys; browser login arrives there with the staging cutover.
 
-## Install
+## Install CLI and MCP together
 
-macOS and Linux:
+One package installs the terminal CLI and the MCP server on macOS, Linux and
+Windows. With Node.js 16 or later:
+
+```sh
+npm install -g whagons
+```
+
+Log in once with `whagons auth login`. Use terminal commands directly, or
+configure your AI app to run `whagons mcp`. Both share the same saved login,
+permissions and implementation. There is no separate MCP package.
+
+For a one-off MCP session without a global installation, after logging in
+with `npx -y whagons auth login`:
+
+```json
+{ "mcpServers": { "whagons": { "command": "npx", "args": ["-y", "whagons", "mcp"] } } }
+```
+
+Standalone installation without Node.js, on macOS and Linux:
 
 ```sh
 curl -fsSL https://docs.staging.whagons.com/install.sh | sh
@@ -23,14 +41,9 @@ Windows (PowerShell):
 irm https://docs.staging.whagons.com/install.ps1 | iex
 ```
 
-npm (any OS with Node 16+):
-
-```sh
-npm install -g whagons      # or run once: npx whagons --help
-```
-
-All three install the same binary from the npm registry and check its sha512
-hash. `whagons update` upgrades in place.
+All install paths provide the same binary from the npm registry. npm verifies
+package integrity; the standalone installers check sha512 when supported.
+`whagons update` upgrades in place.
 
 ## Log in
 
@@ -152,3 +165,10 @@ node scripts/release.mjs 0.2.0 --publish
 ```
 
 See [AGENTS.md](AGENTS.md) before changing commands or API usage.
+
+## License and contributions
+
+CLI and MCP source code are licensed under [MIT](LICENSE). This license
+covers this repository, not the hosted Whagons service or its backend.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local development and
+[SECURITY.md](SECURITY.md) for private vulnerability reporting.

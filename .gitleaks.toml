@@ -1,0 +1,21 @@
+title = "Whagons public-client secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "whagons-api-key"
+description = "Whagons API credentials"
+regex = '''whg_live_[A-Za-z0-9_-]{20,}'''
+keywords = ["whg_live_"]
+
+# Exact synthetic fixture used by TestRedactKey, including in Git history.
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = ['''^whg_live_0123456789abcdef0123456789abcd$''']
+
+[[rules]]
+id = "gonvex-service-credential"
+description = "Gonvex service credentials"
+regex = '''gvx_svc_[A-Za-z0-9_-]{20,}'''
+keywords = ["gvx_svc_"]

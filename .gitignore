@@ -3,3 +3,15 @@
 *.out
 /whagons
 /whagons.exe
+
+# Local credentials and browser/test artifacts must never be published.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.npmrc
+/config.json
+/.config/
+/playwright-report/
+/test-results/

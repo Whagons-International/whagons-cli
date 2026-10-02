@@ -1,8 +1,7 @@
 # Working on the whagons CLI
 
 Read [docs/design.md](docs/design.md) first. It holds the interface contracts
-between this CLI, the gateway (`whagons-api-gateway`), the Gonvex runtime and
-the Whagons module.
+for the shared CLI/MCP implementation and the versioned Whagons API.
 
 ## Layout
 
@@ -62,3 +61,15 @@ to approve CLI logins in `E2E_TENANT` (default `whagons`).
    machine logged in to npm (publishes platform packages, then `whagons`).
 4. To force old CLIs to upgrade, raise `GATEWAY_CLI_MINIMUM_VERSION` on the
    gateway. Raise `GATEWAY_CLI_LATEST_VERSION` to show update notices.
+
+## Public repository
+
+The terminal CLI and stdio MCP server ship together under MIT. Keep the
+primary install command `npm install -g whagons`; do not create a second MCP
+package or duplicate its command logic. Use the Whagons External API, not
+private app bindings or direct Gonvex SDK sessions.
+
+Do not commit credentials, saved profiles, private infrastructure settings,
+customer data or live-test artifacts. Run the source and history scans in
+`SECURITY.md` before publication. Every npm package and release archive must
+include `LICENSE` and use the MIT package metadata.
