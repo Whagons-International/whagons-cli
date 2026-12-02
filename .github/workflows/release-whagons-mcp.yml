@@ -38,11 +38,11 @@ jobs:
             asset: whagons-mcp-linux-arm64.tar.gz
             bin: whagons-mcp
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-latest
             asset: whagons-mcp-darwin-arm64.tar.gz
             bin: whagons-mcp
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-latest
             asset: whagons-mcp-darwin-x86_64.tar.gz
             bin: whagons-mcp
           - target: x86_64-pc-windows-msvc
