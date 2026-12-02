@@ -28,11 +28,21 @@ impl TransportError {
     /// the requested function (for example an isolated Cloudflare stack awaiting
     /// a backend module release).
     pub fn is_unknown_function(&self) -> bool {
-        let msg = self.to_string().to_ascii_lowercase();
-        msg.contains("unknown function")
-            || msg.contains("not found")
-            || msg.contains("does not implement")
-            || msg.contains("not available")
+        match self {
+            Self::GonvexWs(GonvexWsError::Application { message, .. }) => {
+                let lower = message.to_ascii_lowercase();
+                lower.contains("unknown function")
+                    || lower.contains("does not implement")
+                    || lower.contains("not available")
+            }
+            Self::Gateway(GatewayError::Http { code, message, .. }) => {
+                let lower = format!("{code} {message}").to_ascii_lowercase();
+                lower.contains("unknown function")
+                    || lower.contains("not available")
+                    || lower.contains("function_not_found")
+            }
+            _ => false,
+        }
     }
 }
 

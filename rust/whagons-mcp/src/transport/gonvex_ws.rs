@@ -74,16 +74,13 @@ pub async fn password_login(
     project_id: &str,
     email: &str,
     password: &str,
-    tenant_hint: Option<&str>,
+    _tenant_hint: Option<&str>,
 ) -> Result<DirectSessionGrant, GonvexWsError> {
     let ws_url = normalize_gonvex_ws_url(gonvex_url, project_id);
-    let mut args = json!({
+    let args = json!({
         "email": email.trim(),
         "password": password,
     });
-    if let Some(tenant) = tenant_hint.filter(|t| !t.trim().is_empty()) {
-        args["tenant"] = json!(tenant.trim());
-    }
     let result = call_control_action(&ws_url, project_id, "control.auth.passwordLogin", &args).await?;
     parse_session_grant(&result)
 }
@@ -194,6 +191,7 @@ async fn call_control_action(
         "path": path,
         "args": args,
         "scope": "control",
+        "idempotencyKey": uuid::Uuid::new_v4().to_string(),
     });
     sink.send(Message::Text(call_frame.to_string().into()))
         .await
