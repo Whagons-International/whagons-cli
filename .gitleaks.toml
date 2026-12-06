@@ -3,16 +3,22 @@ title = "Whagons public-client secret scanning"
 [extend]
 useDefault = true
 
+# Exact synthetic fixtures used by Go and Rust unit/integration tests, including
+# in Git history.
+[[allowlists]]
+description = "Synthetic test API key fixtures"
+regexTarget = "secret"
+regexes = [
+  '''^whg_live_0123456789abcdef0123456789abcd$''',
+  '''^whg_live_0123456789abcdef$''',
+  '''^whg_live_testkey9876543210$''',
+]
+
 [[rules]]
 id = "whagons-api-key"
 description = "Whagons API credentials"
 regex = '''whg_live_[A-Za-z0-9_-]{20,}'''
 keywords = ["whg_live_"]
-
-# Exact synthetic fixture used by TestRedactKey, including in Git history.
-[[rules.allowlists]]
-regexTarget = "secret"
-regexes = ['''^whg_live_0123456789abcdef0123456789abcd$''']
 
 [[rules]]
 id = "gonvex-service-credential"
