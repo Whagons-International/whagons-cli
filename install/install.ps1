@@ -55,6 +55,7 @@ try {
     Rename-Item -Path $target -NewName 'whagons.exe.old'
   }
   Copy-Item -Force (Join-Path $tmp 'package\bin\whagons.exe') $target
+  Copy-Item -Force $target (Join-Path $installDir 'whagons-mcp.exe')
 }
 finally {
   Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Whagons-International/whagons",
+  "title": "Whagons",
+  "description": "Official Whagons MCP server for frontline operations, task workflows, function catalog, documentation, and customer-vertical administration (staging).",
+  "websiteUrl": "https://whagons.com",
+  "repository": {
+    "url": "https://github.com/Whagons-International/whagons-cli",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "icons": [
+    {
+      "src": "https://staging.whagons.com/whagons.svg",
+      "mimeType": "image/svg+xml"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "whagons",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the unified Whagons MCP server over stdio."
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "WHAGONS_API_URL",
+          "description": "Optional Whagons API gateway URL override (defaults to https://api.staging.whagons.com).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "WHAGONS_API_KEY",
+          "description": "Optional Whagons API key (not needed after running `whagons auth login`).",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "WHAGONS_TENANT",
+          "description": "Optional Whagons tenant identifier override.",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.whagons.com/mcp"
+    }
+  ]
+}

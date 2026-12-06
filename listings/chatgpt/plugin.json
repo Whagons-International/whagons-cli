@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "name": "Whagons",
+  "slug": "whagons",
+  "short_description": "Frontline operations, task management, and customer-vertical administration for Whagons (staging).",
+  "long_description": "Connect ChatGPT and Codex to Whagons via Streamable HTTP MCP with OAuth 2.1 + PKCE S256. Search, create, update, assign, and comment on tasks, read task audit logs, inspect reference data, discover and invoke callable Whagons functions with destructive-action confirmation guards, search documentation, and manage customer-vertical collection policies and records.",
+  "environment": "staging",
+  "homepage_url": "https://whagons.com",
+  "documentation_url": "https://docs.staging.whagons.com",
+  "privacy_policy_url": "https://whagons.com/privacy",
+  "terms_of_service_url": "https://whagons.com/terms",
+  "contact_email": "support@whagons.com",
+  "icon": {
+    "svg": "../assets/whagons.svg",
+    "png": "../assets/whagons-512.png"
+  },
+  "mcp_server": {
+    "url": "https://mcp.whagons.com/mcp",
+    "transport": "streamable_http",
+    "protocol_versions": ["2025-06-18", "2025-03-26", "2024-11-05"]
+  },
+  "oauth": {
+    "protocol": "oauth2.1",
+    "pkce_method": "S256",
+    "dynamic_client_registration": true,
+    "protected_resource_metadata": "https://mcp.whagons.com/.well-known/oauth-protected-resource",
+    "authorization_server_metadata": "https://mcp.whagons.com/.well-known/oauth-authorization-server",
+    "scopes": ["whagons:read", "whagons:write"]
+  }
+}

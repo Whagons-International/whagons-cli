@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "id": "whagons",
+  "name": "Whagons",
+  "tagline": "Manage frontline operations, tasks, teams, and customer verticals in Whagons",
+  "description": "Connect Claude to your Whagons workspace to search, create, update, assign, and comment on operational tasks, inspect task audit history, query reference data, invoke callable Whagons functions with confirmation guards, search documentation, and manage customer-vertical policies and records.",
+  "environment": "staging",
+  "category": "Operations & Project Management",
+  "publisher": {
+    "name": "Whagons International",
+    "website": "https://whagons.com",
+    "support_email": "support@whagons.com",
+    "privacy_policy_url": "https://whagons.com/privacy",
+    "terms_of_service_url": "https://whagons.com/terms",
+    "documentation_url": "https://docs.staging.whagons.com"
+  },
+  "icons": {
+    "svg": "../assets/whagons.svg",
+    "png_512": "../assets/whagons-512.png"
+  },
+  "mcp": {
+    "transport": "streamable-http",
+    "url": "https://mcp.whagons.com/mcp",
+    "protocol_versions": ["2025-06-18", "2025-03-26", "2024-11-05"]
+  },
+  "authentication": {
+    "type": "oauth2.1",
+    "pkce_required": true,
+    "code_challenge_methods": ["S256"],
+    "dynamic_client_registration": true,
+    "protected_resource_metadata_url": "https://mcp.whagons.com/.well-known/oauth-protected-resource",
+    "authorization_server_metadata_url": "https://mcp.whagons.com/.well-known/oauth-authorization-server",
+    "scopes": [
+      {
+        "name": "whagons:read",
+        "description": "Read tasks, comments, audit logs, reference data, function schemas, documentation, and vertical configuration."
+      },
+      {
+        "name": "whagons:write",
+        "description": "Create and update tasks, post comments, manage assignees, run functions, and update vertical policies/records with your Whagons permissions."
+      }
+    ]
+  },
+  "tool_summary": {
+    "total_tools": 23,
+    "read_only_tools": [
+      "whoami",
+      "search_tasks",
+      "get_task",
+      "list_comments",
+      "task_history",
+      "list_reference_data",
+      "search_functions",
+      "describe_function",
+      "search_docs",
+      "read_doc",
+      "vertical_get_config",
+      "vertical_collection_stats",
+      "vertical_list_records",
+      "vertical_guide",
+      "vertical_skill"
+    ],
+    "non_destructive_write_tools": [
+      "create_task",
+      "update_task",
+      "comment_on_task",
+      "assign_task",
+      "vertical_set_collection_policies",
+      "vertical_upsert_record"
+    ],
+    "destructive_tools": [
+      "call_function",
+      "vertical_remove_record"
+    ]
+  },
+  "example_prompts": [
+    "Show me my open tasks in Whagons and summarize what is due soon.",
+    "Create a high-priority task in the Operations workspace to inspect Lobby AC unit #2, due tomorrow, and assign it to me.",
+    "Check the comments and audit history on task #3465 and add a status update.",
+    "Inspect our vertical collection write policies and check collection stats."
+  ]
+}

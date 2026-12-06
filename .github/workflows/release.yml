@@ -2,45 +2,154 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.2.0)'
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Run unit and integration tests
+        run: cargo test --locked --all-targets
+
+  build:
+    needs: [test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-24.04
+            key: linux-x64
+            bin: whagons
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            key: linux-arm64
+            bin: whagons
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            key: darwin-arm64
+            bin: whagons
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            key: darwin-x64
+            bin: whagons
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            key: windows-x64
+            bin: whagons.exe
+          - target: aarch64-pc-windows-msvc
+            os: windows-11-arm
+            key: windows-arm64
+            bin: whagons.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Stage binary
+        shell: bash
+        run: |
+          mkdir -p "prebuilt/${{ matrix.key }}"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "prebuilt/${{ matrix.key }}/${{ matrix.bin }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: prebuilt-${{ matrix.key }}
+          path: prebuilt/${{ matrix.key }}
+
+  publish:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
           registry-url: https://registry.npmjs.org
-      - run: go test ./...
-      - name: Build all platforms and npm packages
-        run: node scripts/release.mjs "${GITHUB_REF_NAME#v}"
-      - name: GitHub release
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: prebuilt-*
+          path: prebuilt
+      - name: Package archives, npm packages, checksums, and Homebrew formula
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          mkdir -p prebuilt-flat
+          for d in prebuilt/prebuilt-*; do
+            key="${d#prebuilt/prebuilt-}"
+            cp -R "$d" "prebuilt-flat/$key"
+          done
+          VERSION="${TAG#v}"
+          node scripts/release.mjs "$VERSION" --from-dir prebuilt-flat
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/archives/* \
-            --title "whagons ${GITHUB_REF_NAME#v}" \
-            --notes "See CHANGELOG.md. Install: npm install -g whagons, or curl -fsSL https://docs.staging.whagons.com/install.sh | sh"
+          VERSION="${TAG#v}"
+          NOTES="Unified Rust \`whagons\` CLI & MCP server (${TAG}).
+
+          ### Install
+          - **npm:** \`npm install -g whagons\`
+          - **Homebrew:** \`brew install whagons-international/tap/whagons\`
+          - **macOS / Linux:** \`curl -fsSL https://github.com/Whagons-International/whagons-cli/releases/download/${TAG}/install.sh | sh\`
+          - **Windows (PowerShell):** \`irm https://github.com/Whagons-International/whagons-cli/releases/download/${TAG}/install.ps1 | iex\`"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/archives/* --clobber
+          else
+            gh release create "$TAG" dist/archives/* \
+              --title "whagons ${VERSION}" \
+              --notes "$NOTES"
+          fi
       - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          VERSION="${TAG#v}"
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN is not set; publish locally with: node scripts/release.mjs ${GITHUB_REF_NAME#v} --publish"
+            echo "NPM_TOKEN not set; run locally with: node scripts/release.mjs ${VERSION} --from-dir prebuilt-flat --publish"
             exit 0
           fi
-          tag=latest
-          case "$GITHUB_REF_NAME" in *-*) tag=next ;; esac
-          for dir in dist/npm/whagons-cli-*; do
-            (cd "$dir" && npm publish --access public --tag "$tag")
-          done
-          (cd dist/npm/whagons && npm publish --access public --tag "$tag")
+          node scripts/release.mjs "$VERSION" --from-dir prebuilt-flat --publish-only
+      - name: Update Homebrew tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN not set; update Whagons-International/homebrew-tap manually from dist/homebrew/whagons.rb"
+            exit 0
+          fi
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/Whagons-International/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cp dist/homebrew/whagons.rb tap/Formula/whagons.rb
+          cd tap
+          git config user.name "whagons-release-bot"
+          git config user.email "release@whagons.com"
+          git add Formula/whagons.rb
+          git diff --cached --quiet || (git commit -m "whagons ${TAG#v}" && git push)

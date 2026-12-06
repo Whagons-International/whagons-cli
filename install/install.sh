@@ -1,15 +1,13 @@
 #!/bin/sh
-# Install the whagons CLI on macOS or Linux:
+# Install the unified Whagons Rust CLI & MCP server on macOS or Linux:
 #
 #   curl -fsSL https://docs.staging.whagons.com/install.sh | sh
 #
+# Installs `whagons` and creates a `whagons-mcp` compatibility symlink.
 # Options (environment variables):
 #   WHAGONS_VERSION      version to install (default: latest)
 #   WHAGONS_INSTALL_DIR  target directory (default: ~/.local/bin)
 #   WHAGONS_NPM_REGISTRY registry mirror (default: https://registry.npmjs.org)
-#
-# The binary comes from the whagons-cli-<os>-<arch> npm package and is checked
-# against the registry's sha512 integrity hash before it is installed.
 set -eu
 
 VERSION="${WHAGONS_VERSION:-latest}"
@@ -29,7 +27,6 @@ case "$(uname -m)" in
   arm64 | aarch64) arch=arm64 ;;
   *) fail "unsupported CPU $(uname -m)" ;;
 esac
-# Rosetta: prefer the native arm64 build on Apple silicon.
 if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
   arch=arm64
 fi
@@ -79,12 +76,12 @@ mkdir -p "$INSTALL_DIR"
 cp "$tmp/package/bin/whagons" "$INSTALL_DIR/whagons.tmp"
 chmod 0755 "$INSTALL_DIR/whagons.tmp"
 mv -f "$INSTALL_DIR/whagons.tmp" "$INSTALL_DIR/whagons"
-# macOS quarantine flag would block an unsigned download.
+ln -sf "$INSTALL_DIR/whagons" "$INSTALL_DIR/whagons-mcp"
 if [ "$os" = darwin ] && command -v xattr >/dev/null 2>&1; then
   xattr -d com.apple.quarantine "$INSTALL_DIR/whagons" 2>/dev/null || true
 fi
 
-say "Installed whagons $VERSION to $INSTALL_DIR/whagons"
+say "Installed whagons $VERSION to $INSTALL_DIR/whagons (with whagons-mcp alias)"
 case ":$PATH:" in
   *":$INSTALL_DIR:"*) ;;
   *)
