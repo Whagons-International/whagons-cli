@@ -5,7 +5,7 @@
 //! migration, and PR workflow guidance even without a checkout of `whagons5-client`.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
 
@@ -137,16 +137,49 @@ pub fn search_docs(query: &str, repo_root: Option<&Path>, max_hits: usize) -> Ve
     hits
 }
 
+fn is_blocked_doc_component(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        ".ssh" | ".aws" | ".gnupg" | ".git" | ".env" | ".npmrc" | ".netrc" | "mcp-auth.json"
+    ) || lower.starts_with(".env.")
+}
+
 pub fn read_local_doc(repo_root: &Path, relative_path: &str) -> Result<String, String> {
     let rel = relative_path.trim();
-    if rel.is_empty() || rel.contains("..") || Path::new(rel).is_absolute() {
+    if rel.is_empty() {
         return Err("path must be a safe relative path inside the repository".to_owned());
     }
-    let full: PathBuf = repo_root.join(rel);
+    let rel_path = Path::new(rel);
+    if rel_path.is_absolute() {
+        return Err("path must be a safe relative path inside the repository".to_owned());
+    }
+    for component in rel_path.components() {
+        match component {
+            Component::Normal(part) => {
+                if is_blocked_doc_component(&part.to_string_lossy()) {
+                    return Err("refusing to read sensitive or secret file via vertical_docs".to_owned());
+                }
+            }
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err("path must be a safe relative path inside the repository".to_owned());
+            }
+        }
+    }
+    let full: PathBuf = repo_root.join(rel_path);
     let canonical_root = fs::canonicalize(repo_root).map_err(|e| e.to_string())?;
     let canonical_file = fs::canonicalize(&full).map_err(|e| format!("cannot open {rel}: {e}"))?;
     if !canonical_file.starts_with(&canonical_root) {
         return Err("path escapes repository root".to_owned());
+    }
+    if !canonical_file.is_file() {
+        return Err("path must point to a regular file".to_owned());
+    }
+    if let Some(name) = canonical_file.file_name() {
+        if is_blocked_doc_component(&name.to_string_lossy()) {
+            return Err("refusing to read sensitive or secret file via vertical_docs".to_owned());
+        }
     }
     fs::read_to_string(&canonical_file).map_err(|e| format!("failed to read {rel}: {e}"))
 }

@@ -11,8 +11,9 @@
 //! - Generic interactive Whagons function invocation (`whagons_call`)
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -24,7 +25,9 @@ use crate::config::{
 };
 use crate::repo_check::{check_vertical_repo, is_valid_collection_pattern};
 use crate::skills::{find_skill, read_local_doc, search_docs, SKILLS, VERTICAL_GUIDE};
-use crate::transport::gateway::{DeviceLoginPoll, GatewayClient};
+use crate::transport::gateway::{
+    validate_mcp_api_url, validate_verification_urls, DeviceLoginPoll, GatewayClient,
+};
 use crate::transport::gonvex_ws::CallKind;
 use crate::transport::{infer_call_kind, invoke_with_profile, TransportError};
 
@@ -44,17 +47,29 @@ pub struct ToolContext {
     pub store: AuthStore,
     pub default_repo_dir: PathBuf,
     pub default_profile: Option<String>,
+    pub allowed_api_url: Option<String>,
     pub pending_login: Mutex<Option<PendingLogin>>,
 }
 
 impl ToolContext {
     pub fn new(store: AuthStore, default_repo_dir: PathBuf, default_profile: Option<String>) -> Self {
+        let allowed_api_url = std::env::var("WHAGONS_API_URL")
+            .ok()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty());
         Self {
             store,
             default_repo_dir,
             default_profile,
+            allowed_api_url,
             pending_login: Mutex::new(None),
         }
+    }
+
+    pub fn with_allowed_api_url(mut self, api_url: impl Into<String>) -> Self {
+        let trimmed = api_url.into().trim().to_owned();
+        self.allowed_api_url = if trimmed.is_empty() { None } else { Some(trimmed) };
+        self
     }
 
     fn resolve_profile(&self, args: &Value) -> Result<AuthProfile, String> {
@@ -334,9 +349,11 @@ fn handle_auth_status(ctx: &ToolContext, args: &Value) -> Result<Value, String> 
 }
 
 async fn handle_auth_start(ctx: &ToolContext, args: &Value) -> Result<Value, String> {
-    let api_url = arg_str(args, "apiUrl")
+    let raw_api_url = arg_str(args, "apiUrl")
         .map(ToOwned::to_owned)
         .unwrap_or_else(default_api_url_from_env);
+    let api_url = validate_mcp_api_url(&raw_api_url, ctx.allowed_api_url.as_deref())
+        .map_err(|e| e.to_string())?;
     let tenant_hint = arg_str(args, "tenant");
     let profile_name = arg_str(args, "profile")
         .unwrap_or(DEFAULT_PROFILE_NAME)
@@ -351,6 +368,12 @@ async fn handle_auth_start(ctx: &ToolContext, args: &Value) -> Result<Value, Str
         .start_device_login(tenant_hint, hostname.as_deref())
         .await
         .map_err(|e| format!("{e}. If this tenant runs on an isolated Cloudflare Gonvex stack without a gateway, use `whagons-mcp auth login --gonvex-url <wss-url> --project <id> --tenant <tenant>` instead."))?;
+    validate_verification_urls(
+        &started.verification_uri,
+        &started.verification_uri_complete,
+        ctx.allowed_api_url.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
 
     let expires_at = Instant::now() + Duration::from_secs(started.expires_in);
     let pending = PendingLogin {
@@ -394,7 +417,7 @@ async fn handle_auth_complete(ctx: &ToolContext, args: &Value) -> Result<Value, 
         guard.clone()
     };
 
-    let (api_url, device_code, profile_name, mut interval_secs) =
+    let (raw_api_url, device_code, profile_name, mut interval_secs) =
         if let Some(code) = arg_str(args, "deviceCode") {
             let api = arg_str(args, "apiUrl")
                 .map(ToOwned::to_owned)
@@ -414,6 +437,8 @@ async fn handle_auth_complete(ctx: &ToolContext, args: &Value) -> Result<Value, 
             return Err("No pending login found. Call auth_start first.".to_owned());
         };
 
+    let api_url = validate_mcp_api_url(&raw_api_url, ctx.allowed_api_url.as_deref())
+        .map_err(|e| e.to_string())?;
     let client = GatewayClient::new(api_url, None).map_err(|e| e.to_string())?;
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
 
@@ -527,14 +552,171 @@ fn handle_vertical_skill(args: &Value) -> Result<Value, String> {
     Ok(json!({ "skills": list }))
 }
 
+fn resolve_contained_repo_dir(ctx: &ToolContext, args: &Value) -> Result<PathBuf, String> {
+    let base = fs::canonicalize(&ctx.default_repo_dir)
+        .map_err(|e| format!("configured repository root is unavailable: {e}"))?;
+    let Some(raw) = arg_str(args, "repoDir") else {
+        return Ok(base);
+    };
+    let req = Path::new(raw);
+    if req.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("repoDir must not traverse parent directories".to_owned());
+    }
+    let candidate = if req.is_absolute() {
+        req.to_path_buf()
+    } else {
+        base.join(req)
+    };
+    let canonical = fs::canonicalize(&candidate)
+        .map_err(|e| format!("cannot resolve repoDir '{raw}': {e}"))?;
+    if !canonical.starts_with(&base) {
+        return Err("repoDir must stay within the configured repository root".to_owned());
+    }
+    if !canonical.is_dir() {
+        return Err("repoDir must point to a directory".to_owned());
+    }
+    Ok(canonical)
+}
+
+fn is_auth_store_path(ctx: &ToolContext, candidate: &Path) -> bool {
+    let store_path = ctx.store.path();
+    if candidate == store_path {
+        return true;
+    }
+    if let Ok(canon_store) = fs::canonicalize(store_path) {
+        if candidate == canon_store {
+            return true;
+        }
+    }
+    if let (Some(cand_name), Some(store_name), Some(cand_parent), Some(store_parent)) = (
+        candidate.file_name(),
+        store_path.file_name(),
+        candidate.parent(),
+        store_path.parent(),
+    ) {
+        if cand_name == store_name {
+            if let (Ok(cp), Ok(sp)) = (fs::canonicalize(cand_parent), fs::canonicalize(store_parent))
+            {
+                if cp == sp {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn write_safe_backup(ctx: &ToolContext, raw_path: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err("backupPath must not be empty".to_owned());
+    }
+    let req = Path::new(trimmed);
+    if req.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err("backupPath must not contain '..'".to_owned());
+    }
+    let file_name = req
+        .file_name()
+        .ok_or_else(|| "backupPath must include a file name".to_owned())?;
+    let file_name_lower = file_name.to_string_lossy().to_ascii_lowercase();
+    if file_name_lower == "mcp-auth.json"
+        || file_name_lower == ".env"
+        || file_name_lower.starts_with(".env.")
+    {
+        return Err("refusing to write backup to a credential or environment file".to_owned());
+    }
+
+    let base = fs::canonicalize(&ctx.default_repo_dir)
+        .map_err(|e| format!("configured repository root is unavailable: {e}"))?;
+    let candidate = if req.is_absolute() {
+        req.to_path_buf()
+    } else {
+        base.join(req)
+    };
+    let parent = candidate
+        .parent()
+        .ok_or_else(|| "backupPath must have a parent directory".to_owned())?;
+
+    // Walk ancestors up to the nearest existing directory and ensure it sits inside `base`
+    // and that no existing component along the path is a symlink.
+    let mut probe = candidate.as_path();
+    let mut nearest_existing: Option<&Path> = None;
+    loop {
+        match fs::symlink_metadata(probe) {
+            Ok(meta) => {
+                if meta.file_type().is_symlink() {
+                    return Err("backupPath must not traverse or target a symlink".to_owned());
+                }
+                if nearest_existing.is_none() {
+                    nearest_existing = Some(probe);
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(format!("failed to inspect backupPath: {err}"));
+            }
+        }
+        match probe.parent() {
+            Some(p) if !p.as_os_str().is_empty() && p != probe => probe = p,
+            _ => break,
+        }
+    }
+    let ancestor = nearest_existing
+        .ok_or_else(|| "backupPath must stay within the configured repository root".to_owned())?;
+    let canonical_ancestor = fs::canonicalize(ancestor)
+        .map_err(|e| format!("cannot resolve backupPath ancestor: {e}"))?;
+    if !canonical_ancestor.starts_with(&base) {
+        return Err("backupPath must stay within the configured repository root".to_owned());
+    }
+
+    if !parent.exists() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("failed to create backup directory: {e}"))?;
+    }
+    let canonical_parent = fs::canonicalize(parent)
+        .map_err(|e| format!("cannot resolve backup directory: {e}"))?;
+    if !canonical_parent.starts_with(&base) {
+        return Err("backupPath escapes configured repository root".to_owned());
+    }
+    let target = canonical_parent.join(file_name);
+    if is_auth_store_path(ctx, &target) {
+        return Err("refusing to write backup over the MCP auth store".to_owned());
+    }
+
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(&target).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            format!(
+                "refusing to overwrite existing backup file {}",
+                target.display()
+            )
+        } else {
+            format!("failed to create backup file {trimmed}: {e}")
+        }
+    })?;
+    file.write_all(bytes)
+        .map_err(|e| format!("failed to write backup file {trimmed}: {e}"))?;
+    Ok(target)
+}
+
 fn handle_vertical_docs(ctx: &ToolContext, args: &Value) -> Result<Value, String> {
-    let repo_dir = arg_str(args, "repoDir")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| ctx.default_repo_dir.clone());
+    let repo_dir = resolve_contained_repo_dir(ctx, args)?;
 
     if let Some(path) = arg_str(args, "path") {
         if let Some(skill) = find_skill(path) {
             return Ok(json!({ "source": skill.uri, "content": skill.content }));
+        }
+        let candidate = repo_dir.join(path.trim());
+        if let Ok(canon) = fs::canonicalize(&candidate) {
+            if is_auth_store_path(ctx, &canon) {
+                return Err("refusing to read the MCP auth store via vertical_docs".to_owned());
+            }
         }
         let content = read_local_doc(&repo_dir, path)?;
         return Ok(json!({ "source": path, "content": content }));
@@ -556,9 +738,7 @@ fn handle_vertical_docs(ctx: &ToolContext, args: &Value) -> Result<Value, String
 }
 
 fn handle_vertical_check_repo(ctx: &ToolContext, args: &Value) -> Result<Value, String> {
-    let repo_dir = arg_str(args, "repoDir")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| ctx.default_repo_dir.clone());
+    let repo_dir = resolve_contained_repo_dir(ctx, args)?;
     let report = check_vertical_repo(&repo_dir);
     serde_json::to_value(report).map_err(|e| e.to_string())
 }
@@ -954,13 +1134,9 @@ async fn handle_migrate_records(ctx: &ToolContext, args: &Value) -> Result<Value
         }));
     }
 
-    // Optional local backup snapshot before mutating.
+    // Optional local backup snapshot before mutating (contained under repo root, no overwrite, 0600 on Unix).
     let mut backup_written: Option<String> = None;
     if let Some(bpath) = backup_path {
-        let path = Path::new(bpath);
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            fs::create_dir_all(parent).map_err(|e| format!("failed to create backup directory: {e}"))?;
-        }
         let snapshot = json!({
             "plugin": plugin,
             "sourceCollection": source_collection,
@@ -969,8 +1145,8 @@ async fn handle_migrate_records(ctx: &ToolContext, args: &Value) -> Result<Value
             "records": matched,
         });
         let encoded = serde_json::to_vec_pretty(&snapshot).map_err(|e| e.to_string())?;
-        fs::write(path, encoded).map_err(|e| format!("failed to write backup file {bpath}: {e}"))?;
-        backup_written = Some(path.display().to_string());
+        let written = write_safe_backup(ctx, bpath, &encoded)?;
+        backup_written = Some(written.display().to_string());
     }
 
     let mut written_count = 0usize;

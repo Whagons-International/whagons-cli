@@ -3,7 +3,8 @@ name = "whagons-mcp"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.85"
-license = "LicenseRef-Proprietary"
+license = "MIT"
+repository = "https://github.com/Whagons-International/whagons-cli"
 publish = false
 description = "Whagons CLI and MCP server for customer-vertical management, live config, migrations, and engineering skills"
 

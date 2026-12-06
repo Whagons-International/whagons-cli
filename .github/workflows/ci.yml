@@ -36,4 +36,17 @@ jobs:
             GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/whagons
           done
       - name: Installer syntax
-        run: sh -n install/install.sh
+        run: |
+          sh -n install/install.sh
+          sh -n install/install-mcp.sh
+
+  rust-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - name: Run Rust whagons-mcp tests
+        run: cargo test --locked --manifest-path rust/whagons-mcp/Cargo.toml

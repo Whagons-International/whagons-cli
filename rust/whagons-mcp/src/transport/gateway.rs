@@ -10,11 +10,136 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use thiserror::Error;
+use url::{Host, Url};
 
 use crate::config::{AuthProfile, AuthUser, ProfileAuth};
 
 const USER_AGENT: &str = concat!("whagons-mcp/", env!("CARGO_PKG_VERSION"));
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
+fn is_loopback_host(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
+fn is_trusted_whagons_host(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(domain)) => {
+            let lower = domain.to_ascii_lowercase();
+            lower == "whagons.com" || lower.ends_with(".whagons.com")
+        }
+        _ => false,
+    }
+}
+
+fn origin_tuple(url: &Url) -> Option<(String, String, Option<u16>)> {
+    let host = url.host_str()?.to_ascii_lowercase();
+    Some((
+        url.scheme().to_ascii_lowercase(),
+        host,
+        url.port_or_known_default(),
+    ))
+}
+
+fn parse_base_url(raw: &str) -> Result<Url, GatewayError> {
+    let parsed = Url::parse(raw.trim())
+        .map_err(|e| GatewayError::InvalidResponse(format!("invalid API URL '{raw}': {e}")))?;
+    if !matches!(parsed.scheme(), "https" | "http") {
+        return Err(GatewayError::InvalidResponse(format!(
+            "API URL must use https:// (or http:// only for explicit loopback testing): {raw}"
+        )));
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(GatewayError::InvalidResponse(
+            "API URL must not contain embedded credentials".to_owned(),
+        ));
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err(GatewayError::InvalidResponse(
+            "API URL must not contain query parameters or fragments".to_owned(),
+        ));
+    }
+    if parsed.host().is_none() {
+        return Err(GatewayError::InvalidResponse(
+            "API URL must include a host".to_owned(),
+        ));
+    }
+    Ok(parsed)
+}
+
+/// Validates an API gateway URL supplied by an MCP tool call.
+///
+/// Only `https://whagons.com` / `https://*.whagons.com` are accepted by default.
+/// An operator-configured `allowed_override` (from `WHAGONS_API_URL` or CLI `--api-url`)
+/// may authorize one specific custom origin (including loopback `http://127.0.0.1:*` for
+/// local development), while remote cleartext `http://` is always rejected.
+pub fn validate_mcp_api_url(
+    raw: &str,
+    allowed_override: Option<&str>,
+) -> Result<String, GatewayError> {
+    let parsed = parse_base_url(raw)?;
+    if parsed.scheme() == "http" && !is_loopback_host(&parsed) {
+        return Err(GatewayError::InvalidResponse(
+            "refusing cleartext http:// API URL for a non-loopback host; use https://".to_owned(),
+        ));
+    }
+    let matches_override = allowed_override
+        .and_then(|o| parse_base_url(o).ok())
+        .and_then(|o| origin_tuple(&o))
+        .is_some_and(|allowed| origin_tuple(&parsed).as_ref() == Some(&allowed));
+
+    if !matches_override && !(parsed.scheme() == "https" && is_trusted_whagons_host(&parsed)) {
+        return Err(GatewayError::InvalidResponse(format!(
+            "untrusted API URL '{}': only https://*.whagons.com or the operator-configured WHAGONS_API_URL is allowed",
+            parsed.as_str().trim_end_matches('/')
+        )));
+    }
+
+    Ok(parsed.as_str().trim_end_matches('/').to_owned())
+}
+
+/// Validates browser verification URLs returned by the gateway during device login.
+pub fn validate_verification_urls(
+    verification_uri: &str,
+    verification_uri_complete: &str,
+    allowed_override: Option<&str>,
+) -> Result<(), GatewayError> {
+    let check_one = |label: &str, raw: &str| -> Result<Url, GatewayError> {
+        let parsed = Url::parse(raw.trim()).map_err(|e| {
+            GatewayError::InvalidResponse(format!("invalid {label} URL from gateway: {e}"))
+        })?;
+        if !parsed.username().is_empty() || parsed.password().is_some() {
+            return Err(GatewayError::InvalidResponse(format!(
+                "{label} must not contain embedded credentials"
+            )));
+        }
+        let matches_override = allowed_override
+            .and_then(|o| parse_base_url(o).ok())
+            .and_then(|o| origin_tuple(&o))
+            .is_some_and(|allowed| origin_tuple(&parsed).as_ref() == Some(&allowed));
+        let trusted_whagons = parsed.scheme() == "https" && is_trusted_whagons_host(&parsed);
+        if !trusted_whagons && !matches_override {
+            return Err(GatewayError::InvalidResponse(format!(
+                "gateway returned untrusted {label} origin: {}",
+                parsed.as_str()
+            )));
+        }
+        Ok(parsed)
+    };
+
+    let base = check_one("verificationUri", verification_uri)?;
+    let complete = check_one("verificationUriComplete", verification_uri_complete)?;
+    if origin_tuple(&base) != origin_tuple(&complete) || base.path() != complete.path() {
+        return Err(GatewayError::InvalidResponse(
+            "verificationUriComplete origin/path does not match verificationUri".to_owned(),
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Debug, Error)]
 pub enum GatewayError {
@@ -59,12 +184,20 @@ pub struct GatewayClient {
 
 impl GatewayClient {
     pub fn new(api_url: impl Into<String>, agent_name: Option<String>) -> Result<Self, GatewayError> {
+        let raw = api_url.into();
+        let parsed = parse_base_url(&raw)?;
+        if parsed.scheme() == "http" && !is_loopback_host(&parsed) {
+            return Err(GatewayError::InvalidResponse(
+                "refusing cleartext http:// API URL for a non-loopback host; use https://"
+                    .to_owned(),
+            ));
+        }
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
             .timeout(REQUEST_TIMEOUT)
             .build()
             .map_err(|e| GatewayError::InvalidResponse(e.to_string()))?;
-        let cleaned = api_url.into().trim().trim_end_matches('/').to_owned();
+        let cleaned = parsed.as_str().trim_end_matches('/').to_owned();
         let agent = agent_name
             .map(|s| s.trim().to_owned())
             .filter(|s| !s.is_empty())

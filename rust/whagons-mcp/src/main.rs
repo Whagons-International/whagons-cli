@@ -11,6 +11,7 @@ use whagons_mcp::config::{
     DEFAULT_PROFILE_NAME,
 };
 use whagons_mcp::mcp::run_stdio_server;
+use whagons_mcp::repo_check::check_vertical_repo;
 use whagons_mcp::skills::{find_skill, SKILLS};
 use whagons_mcp::tools::{execute_tool, ToolContext};
 use whagons_mcp::transport::gonvex_ws;
@@ -312,6 +313,20 @@ async fn run_auth(ctx: &ToolContext, action: AuthCommand) -> Result<Option<Value
             }
 
             // Mode 3 (default): 8-letter browser device login via /cli/authorize
+            let cli_ctx = if let Some(ref url) = api_url {
+                ToolContext::new(
+                    AuthStore::from_path(ctx.store.path().to_path_buf()),
+                    ctx.default_repo_dir.clone(),
+                    ctx.default_profile.clone(),
+                )
+                .with_allowed_api_url(url.clone())
+            } else {
+                ToolContext::new(
+                    AuthStore::from_path(ctx.store.path().to_path_buf()),
+                    ctx.default_repo_dir.clone(),
+                    ctx.default_profile.clone(),
+                )
+            };
             let mut start_args = json!({ "profile": profile_name });
             if let Some(url) = api_url {
                 start_args["apiUrl"] = json!(url);
@@ -319,7 +334,7 @@ async fn run_auth(ctx: &ToolContext, action: AuthCommand) -> Result<Option<Value
             if let Some(t) = tenant {
                 start_args["tenant"] = json!(t);
             }
-            let started = execute_tool(ctx, "auth_start", &start_args).await?;
+            let started = execute_tool(&cli_ctx, "auth_start", &start_args).await?;
             if no_wait {
                 return Ok(Some(started));
             }
@@ -330,7 +345,7 @@ async fn run_auth(ctx: &ToolContext, action: AuthCommand) -> Result<Option<Value
             eprintln!("  Code: {code}\n");
             eprintln!("Waiting for approval...");
             let completed = execute_tool(
-                ctx,
+                &cli_ctx,
                 "auth_complete",
                 &json!({ "wait": true, "timeoutSeconds": timeout }),
             )
@@ -359,13 +374,12 @@ fn run_skill(action: SkillCommand) -> Result<Option<Value>, String> {
 
 async fn run_vertical(ctx: &ToolContext, action: VerticalCommand) -> Result<Option<Value>, String> {
     match action {
-        VerticalCommand::Check { path } => execute_tool(
-            ctx,
-            "vertical_check_repo",
-            &json!({ "repoDir": path.display().to_string() }),
-        )
-        .await
-        .map(Some),
+        VerticalCommand::Check { path } => {
+            let report = check_vertical_repo(&path);
+            serde_json::to_value(report)
+                .map(Some)
+                .map_err(|e| e.to_string())
+        }
         VerticalCommand::Config { plugin } => {
             let mut args = json!({});
             if let Some(p) = plugin {
