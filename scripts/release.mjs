@@ -131,6 +131,7 @@ if (!publishOnly) {
     JSON.stringify(
       {
         name: "whagons",
+        mcpName: "io.github.Whagons-International/whagons",
         description: "Unified Whagons Rust CLI and MCP server: tasks, workspaces, app functions, customer verticals, and engineering skills.",
         ...common,
         keywords: ["whagons", "cli", "mcp", "tasks", "operations", "agents", "verticals"],

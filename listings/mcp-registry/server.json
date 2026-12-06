@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Whagons-International/whagons",
   "title": "Whagons",
-  "description": "Official Whagons MCP server for frontline operations, task workflows, function catalog, documentation, and customer-vertical administration (staging).",
+  "description": "Whagons CLI & MCP for tasks, workspaces, app functions, customer verticals, and safe migrations.",
   "websiteUrl": "https://whagons.com",
   "repository": {
     "url": "https://github.com/Whagons-International/whagons-cli",
