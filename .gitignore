@@ -1,4 +1,7 @@
 /dist/
+/target/
+node_modules/
+.wrangler/
 *.test
 *.out
 /whagons

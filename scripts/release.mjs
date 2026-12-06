@@ -1,50 +1,44 @@
 #!/usr/bin/env node
-// Builds a release: native binaries for every platform, the npm packages
-// (whagons + whagons-cli-<platform>), GitHub archives and checksums.
+// Packages prebuilt Rust `whagons` binaries into:
+//   - GitHub release archives (tar.gz / zip) + SHA256SUMS.txt + install scripts
+//   - npm packages: `whagons` (exposing both `whagons` and `whagons-mcp`) + 6 `whagons-cli-*` platform packages
+//   - Homebrew formula: dist/homebrew/whagons.rb
 //
-//   node scripts/release.mjs 0.1.0            # build into dist/
-//   node scripts/release.mjs 0.1.0 --publish  # also npm publish (platform packages first)
-//
-// Publishing needs `npm whoami` to succeed (a local login or NODE_AUTH_TOKEN).
+// Usage:
+//   node scripts/release.mjs 0.2.0 --from-dir prebuilt-flat
+//   node scripts/release.mjs 0.2.0 --from-dir prebuilt-flat --publish
+//   node scripts/release.mjs 0.2.0 --publish-only
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(new URL("..", import.meta.url).pathname);
-const version = process.argv[2];
-const publish = process.argv.includes("--publish");
-const dryRun = process.argv.includes("--dry-run");
+const args = process.argv.slice(2);
+const version = args.find((a) => !a.startsWith("-"));
+const publish = args.includes("--publish");
+const publishOnly = args.includes("--publish-only");
+const dryRun = args.includes("--dry-run");
+const fromDirIdx = args.indexOf("--from-dir");
+const fromDir = fromDirIdx >= 0 ? resolve(args[fromDirIdx + 1] || "") : null;
+
 if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
-  console.error("usage: node scripts/release.mjs <semver> [--publish] [--dry-run]");
+  console.error("usage: node scripts/release.mjs <semver> [--from-dir <dir>] [--publish] [--publish-only] [--dry-run]");
   process.exit(2);
 }
 
-// npmName: npm's spam filter refuses "whagons-cli-win32-*", so Windows
-// packages use "windows" in the name (their os field is still win32).
 const TARGETS = [
-  { goos: "linux", goarch: "amd64", npmOs: "linux", npmCpu: "x64", npmName: "whagons-cli-linux-x64" },
-  { goos: "linux", goarch: "arm64", npmOs: "linux", npmCpu: "arm64", npmName: "whagons-cli-linux-arm64" },
-  { goos: "darwin", goarch: "amd64", npmOs: "darwin", npmCpu: "x64", npmName: "whagons-cli-darwin-x64" },
-  { goos: "darwin", goarch: "arm64", npmOs: "darwin", npmCpu: "arm64", npmName: "whagons-cli-darwin-arm64" },
-  { goos: "windows", goarch: "amd64", npmOs: "win32", npmCpu: "x64", npmName: "whagons-cli-windows-x64" },
-  { goos: "windows", goarch: "arm64", npmOs: "win32", npmCpu: "arm64", npmName: "whagons-cli-windows-arm64" },
+  { key: "linux-x64", osName: "linux", archName: "x86_64", npmOs: "linux", npmCpu: "x64", npmName: "whagons-cli-linux-x64", ext: "tar.gz", exe: "whagons" },
+  { key: "linux-arm64", osName: "linux", archName: "arm64", npmOs: "linux", npmCpu: "arm64", npmName: "whagons-cli-linux-arm64", ext: "tar.gz", exe: "whagons" },
+  { key: "darwin-x64", osName: "darwin", archName: "x86_64", npmOs: "darwin", npmCpu: "x64", npmName: "whagons-cli-darwin-x64", ext: "tar.gz", exe: "whagons" },
+  { key: "darwin-arm64", osName: "darwin", archName: "arm64", npmOs: "darwin", npmCpu: "arm64", npmName: "whagons-cli-darwin-arm64", ext: "tar.gz", exe: "whagons" },
+  { key: "windows-x64", osName: "windows", archName: "x86_64", npmOs: "win32", npmCpu: "x64", npmName: "whagons-cli-windows-x64", ext: "zip", exe: "whagons.exe" },
+  { key: "windows-arm64", osName: "windows", archName: "arm64", npmOs: "win32", npmCpu: "arm64", npmName: "whagons-cli-windows-arm64", ext: "zip", exe: "whagons.exe" },
 ];
 
 const dist = join(root, "dist");
-rmSync(dist, { recursive: true, force: true });
-mkdirSync(join(dist, "archives"), { recursive: true });
-
-const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: "inherit", cwd: root, ...opts });
-let commit = "unknown";
-try {
-  commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-} catch {
-  // No commits yet (first build) or not a git checkout.
-}
-const date = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-const pkgPath = "github.com/Whagons-International/whagons-cli/internal/buildinfo";
-const ldflags = `-s -w -X ${pkgPath}.Version=${version} -X ${pkgPath}.Commit=${commit} -X ${pkgPath}.Date=${date}`;
+const run = (cmd, argv, opts = {}) => execFileSync(cmd, argv, { stdio: "inherit", cwd: root, ...opts });
+const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 const common = {
   version,
@@ -55,98 +49,155 @@ const common = {
   bugs: { url: "https://github.com/Whagons-International/whagons-cli/issues" },
 };
 
-const checksums = [];
-const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+if (!publishOnly) {
+  if (!fromDir) {
+    console.error("error: --from-dir <prebuilt-dir> is required (directory with linux-x64/whagons, darwin-arm64/whagons, ...)");
+    process.exit(2);
+  }
+  rmSync(dist, { recursive: true, force: true });
+  mkdirSync(join(dist, "archives"), { recursive: true });
+  mkdirSync(join(dist, "homebrew"), { recursive: true });
 
-for (const t of TARGETS) {
-  const exe = t.goos === "windows" ? "whagons.exe" : "whagons";
-  const npmName = t.npmName;
-  const pkgDir = join(dist, "npm", npmName);
-  const binDir = join(pkgDir, "bin");
-  mkdirSync(binDir, { recursive: true });
-  const out = join(binDir, exe);
-  console.log(`building ${t.goos}/${t.goarch}`);
-  run("go", ["build", "-trimpath", "-ldflags", ldflags, "-o", out, "./cmd/whagons"], {
-    env: { ...process.env, GOOS: t.goos, GOARCH: t.goarch, CGO_ENABLED: "0" },
-  });
-  chmodSync(out, 0o755);
-  cpSync(join(root, "LICENSE"), join(pkgDir, "LICENSE"));
+  const checksums = [];
+  const archiveHashes = {};
+
+  for (const t of TARGETS) {
+    const srcBin = join(fromDir, t.key, t.exe);
+    if (!existsSync(srcBin)) {
+      console.error(`missing prebuilt binary: ${srcBin}`);
+      process.exit(1);
+    }
+
+    const pkgDir = join(dist, "npm", t.npmName);
+    const binDir = join(pkgDir, "bin");
+    mkdirSync(binDir, { recursive: true });
+    const dstBin = join(binDir, t.exe);
+    cpSync(srcBin, dstBin);
+    chmodSync(dstBin, 0o755);
+    cpSync(join(root, "LICENSE"), join(pkgDir, "LICENSE"));
+    writeFileSync(
+      join(pkgDir, "package.json"),
+      JSON.stringify(
+        {
+          name: t.npmName,
+          description: `The whagons Rust CLI & MCP binary for ${t.npmOs} ${t.npmCpu}. Install "whagons" instead.`,
+          ...common,
+          os: [t.npmOs],
+          cpu: [t.npmCpu],
+          files: ["bin", "LICENSE"],
+          preferUnplugged: true,
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    writeFileSync(
+      join(pkgDir, "README.md"),
+      `# ${t.npmName}\n\nPlatform binary for the [whagons](https://www.npmjs.com/package/whagons) CLI & MCP server. Install \`whagons\` instead.\n`,
+    );
+
+    // GitHub release archive (both canonical `whagons-<os>-<arch>` name and checksums)
+    const assetName = `whagons-${t.osName}-${t.archName}.${t.ext}`;
+    const stageDir = join(dist, "stage", t.key);
+    mkdirSync(stageDir, { recursive: true });
+    cpSync(dstBin, join(stageDir, t.exe));
+    cpSync(join(root, "README.md"), join(stageDir, "README.md"));
+    cpSync(join(root, "LICENSE"), join(stageDir, "LICENSE"));
+    const archivePath = join(dist, "archives", assetName);
+    if (t.ext === "zip") {
+      run("zip", ["-q", "-j", archivePath, join(stageDir, t.exe), join(stageDir, "README.md"), join(stageDir, "LICENSE")]);
+    } else {
+      run("tar", ["-czf", archivePath, "-C", stageDir, t.exe, "README.md", "LICENSE"]);
+    }
+    const digest = sha256(archivePath);
+    archiveHashes[t.key] = { assetName, digest };
+    checksums.push(`${digest}  ${assetName}`);
+  }
+
+  cpSync(join(root, "install", "install.sh"), join(dist, "archives", "install.sh"));
+  cpSync(join(root, "install", "install.ps1"), join(dist, "archives", "install.ps1"));
+  writeFileSync(join(dist, "archives", "SHA256SUMS.txt"), checksums.join("\n") + "\n");
+  writeFileSync(join(dist, "archives", "checksums.txt"), checksums.join("\n") + "\n");
+  rmSync(join(dist, "stage"), { recursive: true, force: true });
+
+  // Main npm package: exposes both `whagons` and `whagons-mcp`
+  const mainDir = join(dist, "npm", "whagons");
+  cpSync(join(root, "npm", "whagons"), mainDir, { recursive: true });
+  chmodSync(join(mainDir, "bin", "whagons.js"), 0o755);
+  cpSync(join(root, "README.md"), join(mainDir, "README.md"));
+  cpSync(join(root, "LICENSE"), join(mainDir, "LICENSE"));
   writeFileSync(
-    join(pkgDir, "package.json"),
+    join(mainDir, "package.json"),
     JSON.stringify(
       {
-        name: npmName,
-        description: `The whagons CLI binary for ${t.npmOs} ${t.npmCpu}. Install the "whagons" package instead.`,
+        name: "whagons",
+        description: "Unified Whagons Rust CLI and MCP server: tasks, workspaces, app functions, customer verticals, and engineering skills.",
         ...common,
-        os: [t.npmOs],
-        cpu: [t.npmCpu],
-        files: ["bin", "LICENSE"],
-        preferUnplugged: true,
+        keywords: ["whagons", "cli", "mcp", "tasks", "operations", "agents", "verticals"],
+        bin: {
+          whagons: "bin/whagons.js",
+          "whagons-mcp": "bin/whagons.js",
+        },
+        files: ["bin", "README.md", "LICENSE"],
+        engines: { node: ">=16" },
+        optionalDependencies: Object.fromEntries(TARGETS.map((t) => [t.npmName, version])),
       },
       null,
       2,
     ) + "\n",
   );
-  writeFileSync(join(pkgDir, "README.md"), `# ${npmName}\n\nPlatform binary for the [whagons](https://www.npmjs.com/package/whagons) CLI. Install \`whagons\` instead of this package.\n`);
 
-  // GitHub release archive
-  const base = `whagons_${version}_${t.goos}_${t.goarch}`;
-  const staging = join(dist, "stage", base);
-  mkdirSync(staging, { recursive: true });
-  cpSync(out, join(staging, exe));
-  cpSync(join(root, "README.md"), join(staging, "README.md"));
-  cpSync(join(root, "LICENSE"), join(staging, "LICENSE"));
-  let archive;
-  if (t.goos === "windows") {
-    archive = join(dist, "archives", `${base}.zip`);
-    run("zip", ["-q", "-j", archive, join(staging, exe), join(staging, "README.md"), join(staging, "LICENSE")]);
-  } else {
-    archive = join(dist, "archives", `${base}.tar.gz`);
-    run("tar", ["-czf", archive, "-C", staging, exe, "README.md", "LICENSE"]);
-  }
-  checksums.push(`${sha256(archive)}  ${archive.split("/").pop()}`);
+  // Homebrew formula
+  const baseUrl = `https://github.com/Whagons-International/whagons-cli/releases/download/v${version}`;
+  const formula = `class Whagons < Formula
+  desc "Unified Whagons CLI and MCP server for people and AI agents"
+  homepage "https://docs.staging.whagons.com/docs/cli"
+  version "${version}"
+  license "MIT"
+
+  on_macos do
+    if Hardware::CPU.arm?
+      url "${baseUrl}/${archiveHashes["darwin-arm64"].assetName}"
+      sha256 "${archiveHashes["darwin-arm64"].digest}"
+    else
+      url "${baseUrl}/${archiveHashes["darwin-x64"].assetName}"
+      sha256 "${archiveHashes["darwin-x64"].digest}"
+    end
+  end
+
+  on_linux do
+    if Hardware::CPU.arm?
+      url "${baseUrl}/${archiveHashes["linux-arm64"].assetName}"
+      sha256 "${archiveHashes["linux-arm64"].digest}"
+    else
+      url "${baseUrl}/${archiveHashes["linux-x64"].assetName}"
+      sha256 "${archiveHashes["linux-x64"].digest}"
+    end
+  end
+
+  def install
+    bin.install "whagons"
+    bin.install_symlink "whagons" => "whagons-mcp"
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/whagons --version")
+  end
+end
+`;
+  writeFileSync(join(dist, "homebrew", "whagons.rb"), formula);
+
+  console.log(`\nPackaged whagons ${version} into ${dist}`);
+  for (const line of checksums) console.log("  " + line);
 }
-writeFileSync(join(dist, "archives", "checksums.txt"), checksums.join("\n") + "\n");
-rmSync(join(dist, "stage"), { recursive: true, force: true });
 
-// Main package: launcher + optional platform packages.
-const mainDir = join(dist, "npm", "whagons");
-cpSync(join(root, "npm", "whagons"), mainDir, { recursive: true });
-chmodSync(join(mainDir, "bin", "whagons.js"), 0o755);
-cpSync(join(root, "README.md"), join(mainDir, "README.md"));
-cpSync(join(root, "LICENSE"), join(mainDir, "LICENSE"));
-writeFileSync(
-  join(mainDir, "package.json"),
-  JSON.stringify(
-    {
-      name: "whagons",
-      description: "Command-line interface for Whagons: tasks, workspaces and every app action, for people and AI agents.",
-      ...common,
-      keywords: ["whagons", "cli", "tasks", "operations", "agents", "mcp"],
-      bin: { whagons: "bin/whagons.js" },
-      files: ["bin", "README.md", "LICENSE"],
-      engines: { node: ">=16" },
-      optionalDependencies: Object.fromEntries(TARGETS.map((t) => [t.npmName, version])),
-    },
-    null,
-    2,
-  ) + "\n",
-);
-
-console.log(`\nBuilt ${version} into ${dist}`);
-for (const line of checksums) console.log("  " + line);
-
-if (publish) {
+if (publish || publishOnly) {
   const tag = version.includes("-") ? "next" : "latest";
   const flags = ["publish", "--access", "public", "--tag", tag];
   if (dryRun) flags.push("--dry-run");
-  // Platform packages first so the main package never points at missing versions.
   for (const t of TARGETS) {
     run("npm", flags, { cwd: join(dist, "npm", t.npmName) });
   }
-  // The registry can answer 404 for a new version for a few minutes. An
-  // install in that window silently skips the optional platform package, so
-  // publish the main package only once every platform package is served.
   if (!dryRun) {
     const registry = (process.env.npm_config_registry || "https://registry.npmjs.org").replace(/\/$/, "");
     const deadline = Date.now() + 15 * 60 * 1000;
@@ -158,15 +209,13 @@ if (publish) {
       pending = pending.filter((_, i) => !served[i]);
       if (pending.length === 0) break;
       if (Date.now() > deadline) {
-        console.error(`still not served after 15 minutes: ${pending.join(", ")}; publish whagons by hand once they are`);
+        console.error(`still not served after 15 minutes: ${pending.join(", ")}`);
         process.exit(1);
       }
-      console.log(`waiting for the registry to serve ${pending.join(", ")}`);
-      await new Promise((resolve) => setTimeout(resolve, 15000));
+      console.log(`waiting for npm registry to serve ${pending.join(", ")}`);
+      await new Promise((r) => setTimeout(r, 15000));
     }
   }
-  run("npm", flags, { cwd: mainDir });
+  run("npm", flags, { cwd: join(dist, "npm", "whagons") });
   console.log(`\nPublished whagons@${version} (${tag})`);
-} else if (!existsSync(join(mainDir, "package.json"))) {
-  process.exit(1);
 }

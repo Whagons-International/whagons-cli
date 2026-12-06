@@ -1,0 +1,20 @@
+{
+  "name": "whagons-remote-mcp",
+  "version": "1.0.0",
+  "description": "Hosted Remote MCP Server (Streamable HTTP + OAuth 2.1) for Whagons staging",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2",
+    "wrangler": "^4.14.0"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Whagons-International/whagons",
+  "title": "Whagons",
+  "description": "Manage Whagons tasks, workspaces, app functions, customer verticals, live config, and safe migrations.",
+  "websiteUrl": "https://whagons.com",
+  "repository": {
+    "url": "https://github.com/Whagons-International/whagons-cli",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "whagons",
+      "version": "0.2.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "WHAGONS_PROFILE",
+          "description": "Optional saved login profile name (defaults to active profile from `whagons auth login`).",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "WHAGONS_API_URL",
+          "description": "Optional Whagons API gateway URL override (defaults to https://api.staging.whagons.com).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.whagons.com/mcp"
+    }
+  ]
+}

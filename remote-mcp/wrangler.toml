@@ -1,0 +1,25 @@
+name = "whagons-remote-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+routes = [
+  { pattern = "mcp.whagons.com", custom_domain = true }
+]
+
+[vars]
+WHAGONS_API_URL = "https://api.staging.whagons.com"
+WHAGONS_APP_URL = "https://staging.whagons.com"
+WHAGONS_DOCS_URL = "https://docs.staging.whagons.com"
+MCP_ORIGIN = "https://mcp.whagons.com"
+
+[durable_objects]
+bindings = [
+  { name = "OAUTH_STORE", class_name = "McpOAuthStore" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["McpOAuthStore"]
+
+# Worker secret (set via `wrangler secret put TOKEN_ENCRYPTION_KEY`):
+# TOKEN_ENCRYPTION_KEY = "<base64-encoded 32-byte key for AES-256-GCM>"
