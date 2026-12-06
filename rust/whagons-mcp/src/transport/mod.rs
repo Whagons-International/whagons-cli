@@ -153,3 +153,22 @@ pub fn infer_call_kind(path: &str, explicit: Option<&str>) -> CallKind {
         CallKind::Reducer
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_missing_remote_function_counts_as_unknown() {
+        let missing = TransportError::GonvexWs(GonvexWsError::Application {
+            path: "settings.setVerticalCollectionPolicies".into(),
+            message: "Unknown function settings.setVerticalCollectionPolicies".into(),
+        });
+        assert!(missing.is_unknown_function());
+        // A host that cannot be resolved or a closed socket is a connection problem, not an old backend.
+        let dns = TransportError::GonvexWs(GonvexWsError::Connect { url: "wss://x".into(), message: "host not found".into() });
+        assert!(!dns.is_unknown_function());
+        let http = TransportError::Gateway(GatewayError::Http { status: 404, code: "not_found".into(), message: "tenant not found".into() });
+        assert!(!http.is_unknown_function());
+    }
+}
