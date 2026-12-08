@@ -207,14 +207,54 @@ fn check_manifest(path: &Path, rel: &str, findings: &mut Vec<CheckFinding>) {
                 if looks_like_year_bucket(name) {
                     year_buckets.push(name.as_str());
                 }
-                if let Some(write) = policy.get("write").and_then(Value::as_str) {
-                    if write != "members" && write != "managers" {
+                if let Some(policy_obj) = policy.as_object() {
+                    if policy_obj.keys().any(|k| k != "write" && k != "read") {
                         findings.push(CheckFinding {
                             severity: Severity::Error,
-                            code: "invalid_write_policy".to_owned(),
-                            message: format!("Collection '{name}' has invalid write policy '{write}' (expected 'members' or 'managers')."),
+                            code: "invalid_collection_policy".to_owned(),
+                            message: format!("Collection '{name}' policy only accepts 'write' and optional 'read' fields."),
                             file: Some(rel.to_owned()),
                         });
+                    }
+                    let write = policy_obj.get("write").and_then(Value::as_str);
+                    if let Some(write) = write {
+                        if !matches!(write, "members" | "managers" | "scoped") {
+                            findings.push(CheckFinding {
+                                severity: Severity::Error,
+                                code: "invalid_write_policy".to_owned(),
+                                message: format!("Collection '{name}' has invalid write policy '{write}' (expected 'members', 'managers', or 'scoped')."),
+                                file: Some(rel.to_owned()),
+                            });
+                        }
+                    }
+                    if let Some(read_val) = policy_obj.get("read") {
+                        match read_val.as_str() {
+                            Some(read) if matches!(read, "tenant" | "managers" | "scoped") => {
+                                if read == "managers" && write != Some("managers") {
+                                    findings.push(CheckFinding {
+                                        severity: Severity::Error,
+                                        code: "invalid_read_policy".to_owned(),
+                                        message: format!("Collection '{name}' with read 'managers' must use write 'managers'."),
+                                        file: Some(rel.to_owned()),
+                                    });
+                                } else if read == "scoped" && write == Some("members") {
+                                    findings.push(CheckFinding {
+                                        severity: Severity::Error,
+                                        code: "invalid_read_policy".to_owned(),
+                                        message: format!("Collection '{name}' with read 'scoped' must use write 'scoped' or 'managers'."),
+                                        file: Some(rel.to_owned()),
+                                    });
+                                }
+                            }
+                            _ => {
+                                findings.push(CheckFinding {
+                                    severity: Severity::Error,
+                                    code: "invalid_read_policy".to_owned(),
+                                    message: format!("Collection '{name}' has invalid read policy (expected 'tenant', 'managers', or 'scoped')."),
+                                    file: Some(rel.to_owned()),
+                                });
+                            }
+                        }
                     }
                 }
             }
@@ -355,5 +395,34 @@ mod tests {
         assert!(codes.contains(&"hardcoded_year_collections"));
         assert!(codes.contains(&"embedded_api_key"));
         assert!(codes.contains(&"forbidden_host_import"));
+    }
+
+    #[test]
+    fn validates_scoped_and_read_policies_in_manifest() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("vertical")).unwrap();
+        fs::write(
+            dir.path().join("vertical/vertical.json"),
+            r#"{"slug":"vertical-acme","collections":{"timesheets-*":{"write":"scoped","read":"scoped"},"assignments-*":{"write":"managers","read":"scoped"},"private":{"write":"managers","read":"managers"}}}"#,
+        )
+        .unwrap();
+        let valid = check_vertical_repo(dir.path());
+        let valid_errors: Vec<&str> = valid
+            .findings
+            .iter()
+            .filter(|f| matches!(f.severity, Severity::Error))
+            .map(|f| f.code.as_str())
+            .collect();
+        assert!(valid_errors.is_empty(), "unexpected errors: {valid_errors:?}");
+
+        fs::write(
+            dir.path().join("vertical/vertical.json"),
+            r#"{"slug":"vertical-acme","collections":{"bad1":{"write":"members","read":"scoped"},"bad2":{"write":"scoped","read":"managers"}}}"#,
+        )
+        .unwrap();
+        let invalid = check_vertical_repo(dir.path());
+        assert!(!invalid.ok);
+        let invalid_codes: Vec<&str> = invalid.findings.iter().map(|f| f.code.as_str()).collect();
+        assert!(invalid_codes.contains(&"invalid_read_policy"));
     }
 }

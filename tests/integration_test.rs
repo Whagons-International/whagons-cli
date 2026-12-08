@@ -152,18 +152,57 @@ async fn gateway_device_login_policies_migration_and_logout() {
     assert_eq!(approved["status"], "approved");
     assert_eq!(approved["profile"]["tenantId"], "tenant-acme");
 
-    // 4. Update live collection policies with trailing-* prefix
+    // 4. Update live collection policies with trailing-* prefix (including scoped & read policies)
     let set_res = execute_tool(
         &ctx,
         "vertical_set_collection_policies",
         &json!({
             "plugin": "vertical-acme",
-            "collections": { "history-*": { "write": "managers" } }
+            "collections": {
+                "history-*": { "write": "managers", "read": "managers" },
+                "timesheets-*": { "write": "scoped", "read": "scoped" },
+                "assignments-*": { "write": "managers", "read": "scoped" },
+                "notes": { "write": "members" }
+            }
         }),
     )
     .await
     .unwrap();
     assert_eq!(set_res["ok"], true);
+
+    // Invalid read/write combinations must be rejected client-side before hitting the server
+    let bad_scoped = execute_tool(
+        &ctx,
+        "vertical_set_collection_policies",
+        &json!({
+            "plugin": "vertical-acme",
+            "collections": { "timesheets-*": { "write": "members", "read": "scoped" } }
+        }),
+    )
+    .await;
+    assert!(bad_scoped.unwrap_err().contains("read 'scoped' must use write 'scoped' or 'managers'"));
+
+    let bad_managers = execute_tool(
+        &ctx,
+        "vertical_set_collection_policies",
+        &json!({
+            "plugin": "vertical-acme",
+            "collections": { "private": { "write": "scoped", "read": "managers" } }
+        }),
+    )
+    .await;
+    assert!(bad_managers.unwrap_err().contains("read 'managers' must use write 'managers'"));
+
+    let bad_extra_key = execute_tool(
+        &ctx,
+        "vertical_set_collection_policies",
+        &json!({
+            "plugin": "vertical-acme",
+            "collections": { "notes": { "write": "members", "extra": true } }
+        }),
+    )
+    .await;
+    assert!(bad_extra_key.unwrap_err().contains("only accepts 'write' and optional 'read'"));
 
     // 5. Dry-run migration first (default)
     let dry = execute_tool(
