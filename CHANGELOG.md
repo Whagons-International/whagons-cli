@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Support `write: "scoped"` and optional `read: "tenant" | "managers" | "scoped"` in `whagons vertical set-policies` (`vertical_set_collection_policies`) and `whagons vertical check`.
+
 ## 0.2.0
 
 - **Unified single Rust binary (`whagons`):** Merged all everyday Whagons CLI + MCP capabilities (tasks, comments, assignments, tags, approvals, acknowledgments, custom fields, reference data, function catalog, `call`, `api`, `docs`, `assistant`, `guide`, `whoami`, `auth wait/switch/token`, structured exit codes 0–9, TTY tables) with the Rust vertical, live collection policy, batched migration, embedded skills, and direct Cloudflare Gonvex WebSocket engine. Retired the separate Go codebase.
