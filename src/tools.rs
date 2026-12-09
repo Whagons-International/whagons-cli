@@ -1,4 +1,4 @@
-//! MCP tool definitions and handlers for `whagons-mcp`.
+//! MCP tool definitions and handlers for `whagons`.
 //!
 //! Covers:
 //! - Browser device-code authentication (`auth_status`, `auth_start`, `auth_complete`, `auth_logout`)
@@ -414,7 +414,7 @@ async fn handle_auth_start(ctx: &ToolContext, args: &Value) -> Result<Value, Str
     let started = client
         .start_device_login(tenant_hint, hostname.as_deref())
         .await
-        .map_err(|e| format!("{e}. If this tenant runs on an isolated Cloudflare Gonvex stack without a gateway, use `whagons-mcp auth login --gonvex-url <wss-url> --project <id> --tenant <tenant>` instead."))?;
+        .map_err(|e| format!("{e}. If this tenant runs on an isolated Cloudflare Gonvex stack without a gateway, use `whagons auth login --gonvex-url <wss-url> --project <id> --tenant <tenant>` instead."))?;
     validate_verification_urls(
         &started.verification_uri,
         &started.verification_uri_complete,

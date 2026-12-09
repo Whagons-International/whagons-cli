@@ -130,7 +130,7 @@ These engineering principles come from Whagons Lite's Data-Oriented Design (DOD)
     uri: "whagons://skills/migrations",
     content: `# Skill: Safe Vertical Data Migrations
 
-Follow this workflow whenever renaming collections, reshaping record payloads, splitting monolithic records, or cleaning up legacy data via \`whagons-mcp\`.
+Follow this workflow whenever renaming collections, reshaping record payloads, splitting monolithic records, or cleaning up legacy data via \`whagons\`.
 
 ## 1. Inspect before touching anything
 
@@ -169,7 +169,7 @@ Every change to a customer-vertical repository (\`whagons-vertical-*\`) ships th
 ## 1. Before opening a PR
 
 1. Branch from up-to-date \`origin/main\` (\`git fetch origin && git checkout -b <type>/<short-slug> origin/main\`).
-2. Run \`vertical_check_repo\` via MCP (or \`whagons-mcp vertical check\`) to catch hardcoded \`collections\`, hardcoded year lists, forbidden imports, or missing workflow files.
+2. Run \`vertical_check_repo\` via MCP (or \`whagons vertical check\`) to catch hardcoded \`collections\`, hardcoded year lists, forbidden imports, or missing workflow files.
 3. Run the repository's own test, typecheck, build, and security scanner scripts locally until every check is green.
 4. Keep diffs focused and small—one logical change per PR. Never modify \`overlay/\` unless explicitly approved for a temporary exception; vertical features belong in \`vertical/\`.
 
