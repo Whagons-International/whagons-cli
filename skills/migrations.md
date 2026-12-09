@@ -1,6 +1,6 @@
 # Skill: Safe Vertical Data Migrations
 
-Follow this workflow whenever renaming collections, reshaping record payloads, splitting monolithic records, or cleaning up legacy data via `whagons-mcp`.
+Follow this workflow whenever renaming collections, reshaping record payloads, splitting monolithic records, or cleaning up legacy data via `whagons`.
 
 ## 1. Inspect before touching anything
 

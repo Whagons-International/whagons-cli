@@ -1,6 +1,6 @@
 //! Embedded engineering skills, quickstart guide, and local docs search.
 //!
-//! Skills are compiled directly into the `whagons-mcp` binary via `include_str!`
+//! Skills are compiled directly into the `whagons` binary via `include_str!`
 //! so any agent using a prebuilt binary gets up-to-date security, data-oriented,
 //! migration, and PR workflow guidance even without a checkout of `whagons5-client`.
 
@@ -52,7 +52,7 @@ pub const SKILLS: &[SkillDoc] = &[
 
 pub const VERTICAL_GUIDE: &str = r#"# Whagons Vertical Agent Quickstart
 
-Welcome to `whagons-mcp` — the CLI and MCP server for building, configuring, and operating Whagons customer-vertical repositories (`whagons-vertical-*`).
+Welcome to `whagons` — the CLI and MCP server for building, configuring, and operating Whagons customer-vertical repositories (`whagons-vertical-*`).
 
 ## 1. Easy Login (no password sharing)
 
@@ -61,7 +61,7 @@ Welcome to `whagons-mcp` — the CLI and MCP server for building, configuring, a
 3. Hand the user the 8-letter code (`XXXX-XXXX`) and verification URL (`https://<tenant>.staging.whagons.com/cli/authorize?code=XXXX-XXXX`).
    They are already signed into Whagons in their browser as an admin—they just confirm the code and click **Approve**.
 4. Call `auth_complete` to finish pairing and save the revocable credential locally (`~/.config/whagons/mcp-auth.json`, mode `0600`).
-5. For isolated Cloudflare Workers stacks without `whagons-api-gateway`, configure a direct Gonvex session via `whagons-mcp auth login --gonvex-url wss://<worker>/ws --project <id> --tenant <tenant>` (or `GONVEX_URL` + `GONVEX_PROJECT_ID` + `GONVEX_TENANT` + `GONVEX_ACCESS_TOKEN` / `GONVEX_REFRESH_TOKEN`).
+5. For isolated Cloudflare Workers stacks without `whagons-api-gateway`, configure a direct Gonvex session via `whagons auth login --gonvex-url wss://<worker>/ws --project <id> --tenant <tenant>` (or `GONVEX_URL` + `GONVEX_PROJECT_ID` + `GONVEX_TENANT` + `GONVEX_ACCESS_TOKEN` / `GONVEX_REFRESH_TOKEN`).
 
 ## 2. Read the built-in skills before making changes
 

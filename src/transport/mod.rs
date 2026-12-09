@@ -13,7 +13,7 @@ use gonvex_ws::{CallKind, GonvexWsError};
 
 #[derive(Debug, Error)]
 pub enum TransportError {
-    #[error("not authenticated. Run `auth_start` (browser 8-letter code) or `whagons-mcp auth login` first.")]
+    #[error("not authenticated. Run `auth_start` (browser 8-letter code) or `whagons auth login` first.")]
     NotAuthenticated,
     #[error(transparent)]
     Gateway(#[from] GatewayError),
