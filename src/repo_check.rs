@@ -218,11 +218,11 @@ fn check_manifest(path: &Path, rel: &str, findings: &mut Vec<CheckFinding>) {
                     }
                     let write = policy_obj.get("write").and_then(Value::as_str);
                     if let Some(write) = write {
-                        if !matches!(write, "members" | "managers" | "scoped") {
+                        if !matches!(write, "members" | "managers" | "scoped" | "create-once") {
                             findings.push(CheckFinding {
                                 severity: Severity::Error,
                                 code: "invalid_write_policy".to_owned(),
-                                message: format!("Collection '{name}' has invalid write policy '{write}' (expected 'members', 'managers', or 'scoped')."),
+                                message: format!("Collection '{name}' has invalid write policy '{write}' (expected 'members', 'managers', 'scoped', or 'create-once')."),
                                 file: Some(rel.to_owned()),
                             });
                         }
@@ -241,7 +241,7 @@ fn check_manifest(path: &Path, rel: &str, findings: &mut Vec<CheckFinding>) {
                                     findings.push(CheckFinding {
                                         severity: Severity::Error,
                                         code: "invalid_read_policy".to_owned(),
-                                        message: format!("Collection '{name}' with read 'scoped' must use write 'scoped' or 'managers'."),
+                                        message: format!("Collection '{name}' with read 'scoped' must use write 'scoped', 'create-once', or 'managers'."),
                                         file: Some(rel.to_owned()),
                                     });
                                 }
@@ -403,7 +403,7 @@ mod tests {
         fs::create_dir_all(dir.path().join("vertical")).unwrap();
         fs::write(
             dir.path().join("vertical/vertical.json"),
-            r#"{"slug":"vertical-acme","collections":{"timesheets-*":{"write":"scoped","read":"scoped"},"assignments-*":{"write":"managers","read":"scoped"},"private":{"write":"managers","read":"managers"}}}"#,
+            r#"{"slug":"vertical-acme","collections":{"timesheets-*":{"write":"scoped","read":"scoped"},"frozen-*":{"write":"create-once","read":"scoped"},"submissions-*":{"write":"create-once"},"assignments-*":{"write":"managers","read":"scoped"},"private":{"write":"managers","read":"managers"}}}"#,
         )
         .unwrap();
         let valid = check_vertical_repo(dir.path());
@@ -417,7 +417,7 @@ mod tests {
 
         fs::write(
             dir.path().join("vertical/vertical.json"),
-            r#"{"slug":"vertical-acme","collections":{"bad1":{"write":"members","read":"scoped"},"bad2":{"write":"scoped","read":"managers"}}}"#,
+            r#"{"slug":"vertical-acme","collections":{"bad1":{"write":"members","read":"scoped"},"bad2":{"write":"scoped","read":"managers"},"bad3":{"write":"create-once","read":"managers"}}}"#,
         )
         .unwrap();
         let invalid = check_vertical_repo(dir.path());

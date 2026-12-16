@@ -551,7 +551,7 @@ enum VerticalCommand {
         #[arg(long)]
         plugin: Option<String>,
     },
-    /// Update live collection write/read policies (members/managers/scoped, trailing-* prefixes)
+    /// Update live collection write/read policies (members/managers/scoped/create-once, trailing-* prefixes)
     SetPolicies {
         #[arg(long)]
         plugin: String,
