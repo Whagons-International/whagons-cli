@@ -217,7 +217,7 @@ pub fn tool_definitions() -> Value {
         },
         {
             "name": "vertical_set_collection_policies",
-            "description": "Update live collection write/read policies ('members', 'managers', or 'scoped' for write; optional 'tenant', 'managers', or 'scoped' for read) on an existing vertical-* or powerup-* plugin without a code deploy. Supports trailing-'*' prefix patterns like 'history-*' or '*'. Requires tenant admin or manage-powerups permission.",
+            "description": "Update live collection write/read policies ('members', 'managers', 'scoped', or 'create-once' for write; optional 'tenant', 'managers', or 'scoped' for read) on an existing vertical-* or powerup-* plugin without a code deploy. Supports trailing-'*' prefix patterns like 'history-*' or '*'. Requires tenant admin or manage-powerups permission.",
             "inputSchema": {
                 "type": "object",
                 "required": ["plugin", "collections"],
@@ -225,13 +225,13 @@ pub fn tool_definitions() -> Value {
                     "plugin": { "type": "string", "description": "Provisioned vertical-* or powerup-* slug." },
                     "collections": {
                         "type": "object",
-                        "description": "Map of collection name or trailing-'*' prefix pattern to { \"write\": \"members\" | \"managers\" | \"scoped\", \"read\"?: \"tenant\" | \"managers\" | \"scoped\" }.",
+                        "description": "Map of collection name or trailing-'*' prefix pattern to { \"write\": \"members\" | \"managers\" | \"scoped\" | \"create-once\", \"read\"?: \"tenant\" | \"managers\" | \"scoped\" }.",
                         "additionalProperties": {
                             "type": "object",
                             "required": ["write"],
                             "additionalProperties": false,
                             "properties": {
-                                "write": { "type": "string", "enum": ["members", "managers", "scoped"] },
+                                "write": { "type": "string", "enum": ["members", "managers", "scoped", "create-once"] },
                                 "read": { "type": "string", "enum": ["tenant", "managers", "scoped"] }
                             }
                         }
@@ -872,7 +872,7 @@ async fn handle_set_collection_policies(ctx: &ToolContext, args: &Value) -> Resu
         .get("collections")
         .and_then(Value::as_object)
         .ok_or_else(|| {
-            "collections must be an object mapping pattern -> { write: 'members' | 'managers' | 'scoped', read?: 'tenant' | 'managers' | 'scoped' }".to_owned()
+            "collections must be an object mapping pattern -> { write: 'members' | 'managers' | 'scoped' | 'create-once', read?: 'tenant' | 'managers' | 'scoped' }".to_owned()
         })?;
 
     let mut validated = Map::new();
@@ -884,7 +884,7 @@ async fn handle_set_collection_policies(ctx: &ToolContext, args: &Value) -> Resu
         }
         let policy_obj = policy.as_object().ok_or_else(|| {
             format!(
-                "Collection '{pattern}' policy must be {{ write: 'members' | 'managers' | 'scoped', read?: 'tenant' | 'managers' | 'scoped' }}"
+                "Collection '{pattern}' policy must be {{ write: 'members' | 'managers' | 'scoped' | 'create-once', read?: 'tenant' | 'managers' | 'scoped' }}"
             )
         })?;
         if policy_obj.keys().any(|key| key != "write" && key != "read") {
@@ -896,11 +896,11 @@ async fn handle_set_collection_policies(ctx: &ToolContext, args: &Value) -> Resu
             .get("write")
             .and_then(Value::as_str)
             .ok_or_else(|| {
-                format!("Collection '{pattern}' must specify write: 'members', 'managers', or 'scoped'")
+                format!("Collection '{pattern}' must specify write: 'members', 'managers', 'scoped', or 'create-once'")
             })?;
-        if !matches!(write, "members" | "managers" | "scoped") {
+        if !matches!(write, "members" | "managers" | "scoped" | "create-once") {
             return Err(format!(
-                "Collection '{pattern}' has invalid write policy '{write}' (expected 'members', 'managers', or 'scoped')"
+                "Collection '{pattern}' has invalid write policy '{write}' (expected 'members', 'managers', 'scoped', or 'create-once')"
             ));
         }
         let read = match policy_obj.get("read") {
@@ -924,7 +924,7 @@ async fn handle_set_collection_policies(ctx: &ToolContext, args: &Value) -> Resu
         }
         if read == Some("scoped") && write == "members" {
             return Err(format!(
-                "Collection '{pattern}' with read 'scoped' must use write 'scoped' or 'managers'"
+                "Collection '{pattern}' with read 'scoped' must use write 'scoped', 'create-once', or 'managers'"
             ));
         }
         let mut entry = Map::new();

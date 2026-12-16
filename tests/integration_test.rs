@@ -161,6 +161,8 @@ async fn gateway_device_login_policies_migration_and_logout() {
             "collections": {
                 "history-*": { "write": "managers", "read": "managers" },
                 "timesheets-*": { "write": "scoped", "read": "scoped" },
+                "frozen-*": { "write": "create-once", "read": "scoped" },
+                "submissions-*": { "write": "create-once" },
                 "assignments-*": { "write": "managers", "read": "scoped" },
                 "notes": { "write": "members" }
             }
@@ -180,14 +182,14 @@ async fn gateway_device_login_policies_migration_and_logout() {
         }),
     )
     .await;
-    assert!(bad_scoped.unwrap_err().contains("read 'scoped' must use write 'scoped' or 'managers'"));
+    assert!(bad_scoped.unwrap_err().contains("read 'scoped' must use write 'scoped', 'create-once', or 'managers'"));
 
     let bad_managers = execute_tool(
         &ctx,
         "vertical_set_collection_policies",
         &json!({
             "plugin": "vertical-acme",
-            "collections": { "private": { "write": "scoped", "read": "managers" } }
+            "collections": { "private": { "write": "create-once", "read": "managers" } }
         }),
     )
     .await;
