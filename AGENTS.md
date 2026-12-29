@@ -32,6 +32,11 @@ node --check npm/whagons/bin/whagons.js
 node --check scripts/release.mjs
 ```
 
+## Pull Requests
+
+- Branch from `origin/main` and open a ready pull request with the checks you ran.
+- Another agent reviews it. Merge once that review passes and every check is green.
+
 ## Security Rules
 
 - Never commit real API keys, tokens, or credentials. Keep `.gitleaks.toml` strict.

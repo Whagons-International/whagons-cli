@@ -32,15 +32,15 @@ service credentials or database access. If a future feature needs realtime
 subscriptions, define an authenticated public API contract before choosing
 its client implementation.
 
-## Staging and cutover
+## Environments
 
-Fresh installations target `https://api.staging.whagons.com` until the
-production cutover. The CLI repository's `main` branch is independent of the
-retiring `main` branch in the web application repository. Do not change the
-production default merely to publish this client.
+`https://api.staging.whagons.com` serves production tenants; its name predates
+the production cutover. `--env staging` (the default) and `--env production`
+both select it. The old production host, `https://gonvex.whagons.com`, is
+retired and answers HTTP 410. Saved profiles that point at it are moved to the
+live host when they are loaded.
 
-Custom deployments use `--api-url`, `--app-url`, and a saved profile.
-Production compatibility remains available for existing API-key users.
+Custom deployments use `--api-url` and a saved profile.
 
 ## Compatibility
 

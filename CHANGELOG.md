@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix `--env production` (and `WHAGONS_ENV=production`): it now uses the live API, `https://api.staging.whagons.com`, instead of the retired `gonvex.whagons.com`, which answers HTTP 410. Saved profiles that point at the retired host switch automatically.
+
 ## 0.2.1
 
 - Support `write: "scoped"` and optional `read: "tenant" | "managers" | "scoped"` in `whagons vertical set-policies` (`vertical_set_collection_policies`) and `whagons vertical check`.
