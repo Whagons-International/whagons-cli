@@ -18,8 +18,10 @@ use thiserror::Error;
 
 pub const DEFAULT_STAGING_API_URL: &str = "https://api.staging.whagons.com";
 pub const DEFAULT_STAGING_APP_URL: &str = "https://staging.whagons.com";
-pub const DEFAULT_PRODUCTION_API_URL: &str = "https://gonvex.whagons.com";
-pub const DEFAULT_PRODUCTION_APP_URL: &str = "https://app.whagons.com";
+/// Production tenants are served by the same gateway; "staging" in its name is historical.
+pub const DEFAULT_PRODUCTION_API_URL: &str = DEFAULT_STAGING_API_URL;
+/// Production API host until 2026-12. It now answers HTTP 410 on every path.
+const RETIRED_PRODUCTION_API_URL: &str = "https://gonvex.whagons.com";
 pub const DEFAULT_PROFILE_NAME: &str = "default";
 
 #[derive(Debug, Error)]
@@ -170,25 +172,14 @@ impl AuthProfile {
             ProfileAuth::Gateway {
                 app_url,
                 tenant_domain,
-                api_url,
                 ..
             } => {
                 if let Some(url) = app_url.as_deref().filter(|s| !s.is_empty()) {
                     return url.trim_end_matches('/').to_owned();
                 }
-                let is_prod = api_url.contains("gonvex.whagons.com")
-                    && !api_url.contains("staging");
-                if let Some(domain) = tenant_domain.as_deref().filter(|s| !s.is_empty()) {
-                    return if is_prod {
-                        format!("https://{domain}.app.whagons.com")
-                    } else {
-                        format!("https://{domain}.staging.whagons.com")
-                    };
-                }
-                if is_prod {
-                    DEFAULT_PRODUCTION_APP_URL.to_owned()
-                } else {
-                    DEFAULT_STAGING_APP_URL.to_owned()
+                match tenant_domain.as_deref().filter(|s| !s.is_empty()) {
+                    Some(domain) => format!("https://{domain}.staging.whagons.com"),
+                    None => DEFAULT_STAGING_APP_URL.to_owned(),
                 }
             }
             ProfileAuth::GonvexDirect { app_url, .. } => app_url
@@ -346,7 +337,21 @@ impl AuthStore {
         let _ = fs::remove_file(self.pending_login_path());
     }
 
+    /// Loads saved profiles, moving any that point at the retired production host
+    /// to the live one. The next save writes the new URL to disk.
     pub fn load(&self) -> Result<AuthStoreFile, ConfigError> {
+        let mut file = self.read_file()?;
+        for profile in file.profiles.values_mut() {
+            if let ProfileAuth::Gateway { api_url, .. } = &mut profile.auth {
+                if api_url.trim_end_matches('/') == RETIRED_PRODUCTION_API_URL {
+                    *api_url = DEFAULT_PRODUCTION_API_URL.to_owned();
+                }
+            }
+        }
+        Ok(file)
+    }
+
+    fn read_file(&self) -> Result<AuthStoreFile, ConfigError> {
         match fs::read_to_string(&self.path) {
             Ok(raw) => {
                 if let Ok(parsed) = serde_json::from_str::<AuthStoreFile>(&raw) {
@@ -773,5 +778,37 @@ mod tests {
         let loaded = store.load().unwrap();
         assert_eq!(loaded.active_profile.as_deref(), Some("legacy"));
         assert!(loaded.profiles.contains_key("legacy"));
+    }
+
+    #[test]
+    fn production_uses_the_live_gateway() {
+        for env_name in [Some("production"), Some("prod"), Some("staging"), None] {
+            assert_eq!(default_api_url_for_env(env_name), "https://api.staging.whagons.com");
+        }
+    }
+
+    #[test]
+    fn saved_profiles_leave_the_retired_production_host() {
+        // The current profile format, then the legacy Go CLI format.
+        let current = r#"{"version":2,"activeProfile":"prod","profiles":{
+            "prod":{"name":"prod","mode":"gateway","api_url":"https://gonvex.whagons.com/","api_key":"k","tenant_id":"t"},
+            "local":{"name":"local","mode":"gateway","api_url":"http://127.0.0.1:8787","api_key":"k","tenant_id":"t"}}}"#;
+        let legacy = r#"{"active":"prod","profiles":{
+            "prod":{"environment":"production","apiUrl":"https://gonvex.whagons.com","apiKey":"k","tenantId":"t"},
+            "local":{"apiUrl":"http://127.0.0.1:8787","apiKey":"k","tenantId":"t"}}}"#;
+        for raw in [current, legacy] {
+            let dir = tempfile::tempdir().unwrap();
+            let store = AuthStore::from_path(dir.path().join("config.json"));
+            fs::write(store.path(), raw).unwrap();
+            let api_url = |name: &str| {
+                let profile = store.resolve_active(Some(name)).unwrap().unwrap();
+                profile.redacted_summary()["apiUrl"].as_str().unwrap().to_owned()
+            };
+            assert_eq!(api_url("prod"), "https://api.staging.whagons.com");
+            assert_eq!(api_url("local"), "http://127.0.0.1:8787");
+
+            store.set_active_profile("local").unwrap();
+            assert!(!fs::read_to_string(store.path()).unwrap().contains("gonvex.whagons.com"));
+        }
     }
 }

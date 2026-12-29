@@ -38,7 +38,7 @@ struct Cli {
     #[arg(long, global = true, env = "WHAGONS_PROFILE")]
     profile: Option<String>,
 
-    /// Target environment: staging (default) or production
+    /// Target environment: staging (default) or production. Both use the live Whagons API
     #[arg(long, global = true, env = "WHAGONS_ENV")]
     env: Option<String>,
 

@@ -5,7 +5,7 @@ One binary (`whagons`, with a `whagons-mcp` compatibility alias) covers everyday
 
 This repository also hosts the Cloudflare Worker remote MCP server (`remote-mcp/`, deployed at `https://mcp.whagons.com/mcp` for staging) and official connector listing manifests (`listings/`).
 
-> Targets the Gonvex v2 **staging** stack (`https://api.staging.whagons.com`) and isolated Cloudflare Workers Gonvex stacks by default. Legacy production (`--env production`) remains supported via API keys (`--with-token`).
+> Uses the live Whagons API at `https://api.staging.whagons.com`, which serves production tenants despite its name. `--env production` and `--env staging` both select it, so you can leave `--env` out. Isolated Cloudflare Workers Gonvex stacks need `--gonvex-url`.
 
 ## Install
 
