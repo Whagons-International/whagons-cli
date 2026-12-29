@@ -6,14 +6,15 @@ share login, API requests, permission checks, attribution and errors.
 
 ## Local development
 
-Install the Go version declared in `go.mod`, then run:
+Install stable Rust, at least the `rust-version` in `Cargo.toml`, then run:
 
 ```sh
-go test ./...
-go vet ./...
-gofmt -l .
-go run ./cmd/whagons --help
+cargo test --locked --all-targets
+cargo run --locked -- --help
 ```
+
+`AGENTS.md` lists the checks for the remote MCP worker, npm launcher and
+install scripts.
 
 Tests use a local fake gateway and need no Whagons credentials or access to
 private repositories. For an optional live test, use your own test account
@@ -32,6 +33,7 @@ explained in `SECURITY.md`.
 
 ## Distribution
 
-`node scripts/release.mjs <version>` builds the six platform packages, the
-shared npm launcher, and GitHub archives locally. Every package and archive
+`node scripts/release.mjs <version> --from-dir <dir>` packages prebuilt
+binaries into the six platform packages, the shared npm launcher, and GitHub
+archives locally. Every package and archive
 must include `LICENSE`. Publishing is a separate maintainer action.
